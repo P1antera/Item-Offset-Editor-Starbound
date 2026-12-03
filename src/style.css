@@ -1,43 +1,48 @@
 :root {
-  color-scheme: dark;
-  --bg: #0a0e16;
-  --panel: var(--panel);
-  --panel-raised: #172031;
-  --field: #0c121c;
-  --border: #233046;
-  --border-strong: #33435d;
-  --text: #e8edf5;
-  --muted: #8d9bb2;
-  --faint: #5d6b82;
-  --accent: #f4a640;
-  --accent-hover: #ffb95e;
-  --accent-ink: #1d1203;
-  --accent-soft: rgba(244, 166, 64, 0.14);
-  --aim: #69c8ff;
-  --hand: #ffae4a;
-  --ok: #58d39a;
-  --danger: #ff7f7f;
-  --topbar: rgba(14, 20, 31, .82);
-  --glow-1: rgba(80, 110, 190, .16);
-  --glow-2: rgba(244, 166, 64, .07);
-  --logo-from: #ffcf7a;
-  --logo-to: #d9742a;
-  --button: #1c2738;
-  --button-hover: #24324a;
-  --border-hover: #43567a;
-  --track: #2a3750;
-  --knob: #c6d0df;
-  --badge-bg: rgba(105, 200, 255, .1);
-  --badge-text: #9dd8ff;
-  --ok-text: #b9e9d2;
-  --stage-center: #142034;
-  --stage-edge: #0b111b;
-  --scroll: #26334a;
-  --scroll-hover: #33445f;
+  color-scheme: light;
+  /* 浅色主题：米白纸张底色 + 陶土橙强调色 */
+  --bg: #f4f2eb;
+  --panel: #faf9f5;
+  --panel-raised: #fffefb;
+  --field: #ffffff;
+  --border: #e5e0d5;
+  --border-strong: #d7d0c2;
+  --border-hover: #bdb3a1;
+  --text: #2b2925;
+  --muted: #6e695f;
+  --faint: #9a9488;
+  --accent: #c96442;
+  --accent-hover: #b4583a;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(201, 100, 66, .14);
+  --aim: #2f7fd6;
+  --hand: #e8892b;
+  --ok: #2f9e66;
+  --ok-text: #2b7a52;
+  --danger: #c9473b;
+  --topbar: rgba(250, 249, 245, .88);
+  --glow-1: rgba(201, 100, 66, .07);
+  --glow-2: rgba(190, 170, 130, .12);
+  --star: transparent;
+  --logo-from: #e58f6c;
+  --logo-to: #b9532f;
+  --logo-ring: rgba(255, 255, 255, .35);
+  --button: #f2efe7;
+  --button-hover: #e9e4d9;
+  --track: #dcd5c7;
+  --knob: #ffffff;
+  --knob-on: #ffffff;
+  --badge-bg: rgba(201, 100, 66, .1);
+  --badge-text: #a9502f;
+  --stage-center: #fdfcf8;
+  --stage-edge: #f0ece2;
+  --shadow: 0 1px 2px rgba(60, 50, 30, .05), 0 6px 18px rgba(60, 50, 30, .05);
+  --scroll: #d8d1c3;
+  --scroll-hover: #c3baa9;
   /* canvas colours, read by main.js */
-  --grid: rgba(120, 150, 200, .09);
-  --grid-axis: rgba(120, 150, 200, .22);
-  --origin-label: #7f8ea6;
+  --grid: rgba(120, 100, 70, .10);
+  --grid-axis: rgba(120, 100, 70, .28);
+  --origin-label: #8d8679;
   --radius: 10px;
   --radius-sm: 7px;
   --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
@@ -56,10 +61,10 @@ body {
   flex-direction: column;
   overflow: hidden;
   background:
-    radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,.35), transparent 60%),
-    radial-gradient(1px 1px at 72% 8%, rgba(255,255,255,.25), transparent 60%),
-    radial-gradient(1px 1px at 88% 64%, rgba(255,255,255,.2), transparent 60%),
-    radial-gradient(1px 1px at 34% 82%, rgba(255,255,255,.18), transparent 60%),
+    radial-gradient(1px 1px at 12% 18%, var(--star), transparent 60%),
+    radial-gradient(1px 1px at 72% 8%, var(--star), transparent 60%),
+    radial-gradient(1px 1px at 88% 64%, var(--star), transparent 60%),
+    radial-gradient(1px 1px at 34% 82%, var(--star), transparent 60%),
     radial-gradient(1200px 600px at 85% -10%, var(--glow-1), transparent 60%),
     radial-gradient(900px 500px at -10% 110%, var(--glow-2), transparent 60%),
     var(--bg);
@@ -86,7 +91,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   border-radius: 9px;
   fill: var(--accent-ink); stroke: none;
   background: linear-gradient(140deg, var(--logo-from), var(--accent) 55%, var(--logo-to));
-  box-shadow: 0 0 0 1px rgba(255,255,255,.12) inset, 0 4px 14px color-mix(in srgb, var(--accent) 25%, transparent);
+  box-shadow: 0 0 0 1px var(--logo-ring) inset, 0 4px 14px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 .brand-text { min-width: 0; }
 h1 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: .2px; white-space: nowrap; }
@@ -146,7 +151,7 @@ main {
   background: linear-gradient(180deg, var(--panel-raised), var(--panel) 120px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  box-shadow: var(--shadow);
 }
 .card { padding: 14px 14px 4px; }
 h2 {
@@ -251,7 +256,7 @@ button.primary:hover { background: var(--accent-hover); border-color: var(--acce
 .switch .track { position: relative; width: 32px; height: 18px; border-radius: 999px; background: var(--track); transition: background-color .15s; flex: none; }
 .switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--knob); transition: transform .15s, background-color .15s; }
 .switch input:checked + .track { background: var(--accent); }
-.switch input:checked + .track::after { transform: translateX(14px); background: #fff; }
+.switch input:checked + .track::after { transform: translateX(14px); background: var(--knob-on); }
 .switch input:focus-visible + .track { box-shadow: 0 0 0 3px var(--accent-soft); }
 .switch:hover { color: var(--text); }
 

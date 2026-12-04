@@ -28,7 +28,7 @@ Choose a stance and adjust offsets or rotations in the preview. You can drag to 
 
 ### Saving
 
-- **Save to file** writes your changes back into the `.activeitem`. Only the values you changed are rewritten, so comments, key order and formatting stay as they were. The first save keeps the untouched original next to it as `<name>.activeitem.bak`.
+- **Save to file** writes your changes back into the `.activeitem`. Only the values you changed are rewritten, so comments, key order and formatting stay as they were. Before writing, a dialog lists every changed value (old → new); nothing is written until you confirm. Tick "make a .bak backup" there to keep the untouched original next to it as `<name>.activeitem.bak` (off by default; an existing `.bak` is never overwritten). Ctrl+Z / Ctrl+Y undo and redo edits.
 - **Export patch…** writes a Starbound JSON patch (`<name>.activeitem.patch`) with just your changes. Use it for vanilla items or items from other mods: place it in your own mod at the same path as the original item (the editor shows that path after exporting).
 
 ## Development Build

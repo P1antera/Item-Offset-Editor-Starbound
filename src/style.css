@@ -373,3 +373,5 @@ dialog.confirm .count { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
 .changes .new { color: var(--accent); font-weight: 600; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
 .dialog-actions button { min-width: 96px; }
+.backup-option { display: flex; align-items: center; gap: 8px; margin: -4px 0 16px; font-size: 13px; color: var(--text); cursor: pointer; }
+.backup-option input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }

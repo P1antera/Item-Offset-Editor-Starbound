@@ -5,5 +5,20 @@
   "identifier": "com.starbound.itemposeeditor",
   "build": { "frontendDist": "../src" },
   "app": { "withGlobalTauri": true, "windows": [{ "title": "Starbound Item Pose Editor", "width": 1220, "height": 780, "minWidth": 900, "minHeight": 650 }], "security": { "csp": null } },
-  "bundle": { "active": true, "targets": "all", "icon": ["icons/icon.ico"] }
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico"],
+    "publisher": "Plantera",
+    "shortDescription": "Starbound ActiveItem holding-pose preview",
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["SimpChinese", "English"],
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico"
+      }
+    }
+  }
 }

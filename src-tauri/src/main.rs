@@ -30,7 +30,25 @@ fn game_root() -> PathBuf {
   for start in executable.iter().chain(std::iter::once(&current)) {
     for candidate in start.ancestors() { if candidate.join("assets/packed").is_dir() { return candidate.to_path_buf(); } }
   }
+  // 通过安装包装到别处时，exe 不在游戏目录里：再到常见的 Steam 库里找一找。
+  if let Some(found)=steam_starbound_dirs().into_iter().find(|path|path.join("assets/packed").is_dir()) { return found; }
   executable.unwrap_or_else(root_dir)
+}
+fn steam_starbound_dirs() -> Vec<PathBuf> {
+  let mut steam_roots: Vec<PathBuf>=["ProgramFiles(x86)","ProgramFiles"].iter().filter_map(|key|std::env::var_os(key)).map(|dir|PathBuf::from(dir).join("Steam")).collect();
+  steam_roots.push(PathBuf::from(r"C:\Program Files (x86)\Steam"));
+  let mut libraries: Vec<PathBuf>=Vec::new();
+  for steam in &steam_roots {
+    libraries.push(steam.clone());
+    // libraryfolders.vdf 里每个库一行："path"		"D:\\SteamLibrary"
+    if let Ok(vdf)=fs::read_to_string(steam.join("steamapps/libraryfolders.vdf")) {
+      for line in vdf.lines() {
+        let parts: Vec<&str>=line.split('"').collect();
+        if parts.len()>=4 && parts[1].eq_ignore_ascii_case("path") { libraries.push(PathBuf::from(parts[3].replace("\\\\","\\"))); }
+      }
+    }
+  }
+  libraries.into_iter().map(|library|library.join("steamapps/common/Starbound")).collect()
 }
 
 #[tauri::command]

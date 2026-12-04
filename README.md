@@ -1,6 +1,6 @@
 # Starbound Item Pose Editor
 
-An early Windows utility for previewing Starbound ActiveItem holding poses and quickly tuning offsets outside the game. It reads game and mod resources without modifying `assets.pak`; all parameter changes are preview-only for now and are never written back to an `.activeitem` file.
+An early Windows utility for previewing how Starbound items look in a character's hands and tuning their offsets outside the game. Changes apply to the live preview only.
 
 ![Starbound Item Pose Editor preview](assets/preview.png)
 
@@ -8,15 +8,23 @@ I built this small tool with Codex to avoid repeatedly launching the game just t
 
 ## Install
 
-Download `Starbound Item Pose Editor_x.y.z_x64-setup.exe` from the [Releases](../../releases) page and run it. It installs for the current user only, so no administrator prompt is needed.
+Download and run the [Windows x64 installer (2.0.0)](https://github.com/P1antera/Item-Offset-Editor-Starbound/releases/download/V2.0.0/Starbound.Item.Pose.Editor_2.0.0_x64-setup.exe). It installs for the current user and requires no local build. For updates, check the [Releases page](../../releases).
 
-To update, download the newer installer and run it over the existing install. It upgrades in place and keeps your settings, including the Starbound root directory you chose. If the app can't find your game on its own (it checks Steam's default libraries), pick the Starbound root once and it is remembered.
+To update, run the newer installer over your existing installation. Your settings, including the selected Starbound directory, are kept.
 
 ## Usage
 
-`StarboundItemPoseEditor.exe` is included in the project root. Place the full folder inside your Starbound installation to let the app discover resources automatically, or choose the Starbound root directory in the interface after moving it elsewhere. Double-click the EXE to run it—Rust, Node.js, and a local build are not required.
+The editor checks common Steam libraries for Starbound. If it cannot find your game, choose the Starbound folder that contains `assets`. The app remembers your selection.
 
-The current preview supports fixed-template and random-template guns, arm aiming, left/right facing, base race templates, and mod ActiveItem files containing comments or raw newlines inside strings.
+Open an `.activeitem` from the unpacked game assets or a mod folder. The editor can read the item file and its mod-supplied sprites directly. Character sprites and any base-game assets referenced by the item are loaded from `assets/packed/`.
+
+If your Starbound installation only has `assets/packed.pak`, use the game's asset unpacker to create `assets/packed/` before previewing. Run this PowerShell command from the Starbound folder.
+
+```powershell
+.\win32\asset_unpacker.exe .\assets\packed.pak .\assets\packed
+```
+
+Choose a stance and adjust offsets or rotations in the preview. You can drag to aim and flip the character's facing direction. Both fixed-template and randomly generated guns are supported.
 
 ## Development Build
 

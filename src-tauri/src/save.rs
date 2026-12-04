@@ -186,6 +186,35 @@ fn line_tail(text: &str, pos: usize) -> Option<usize> {
   (rest.is_empty() || rest.starts_with("//")).then_some(end)
 }
 
+/// 删除对象成员时要去掉的字节区间（从后往前排列）：成员本身，以及按语法位置找到的一个分隔逗号。
+/// 成员独占一行时连同它的行尾注释和换行一起删；逗号单独成行时整行删；其余注释全部保留。
+fn removal_ranges(text: &str, members: &[Member], index: usize) -> Vec<std::ops::Range<usize>> {
+  let member = &members[index];
+  let own_line = if starts_line(text, member.key_start) { line_tail(text, member.value.end()) } else { None };
+  let mut member_range = match own_line { Some(tail) => line_start(text, member.key_start)..tail, None => member.key_start..member.value.end() };
+  let whole_line = |comma: usize| { let start = line_start(text, comma); let end = text[comma..].find('\n').map(|i| comma + i + 1).unwrap_or(text.len()); (text[start..end].trim() == ",").then_some(start..end) };
+  let comma_range = match after_comma(text, member.value.end()) {
+    Some(after) if after - 1 < member_range.end => None,
+    Some(after) => {
+      let comma = after - 1;
+      if let Some(line) = whole_line(comma) { Some(line) }
+      else if own_line.is_none() { member_range.end = after + text[after..].len() - text[after..].trim_start_matches([' ', '\t']).len(); None }
+      else { Some(comma..after) }
+    }
+    None if index > 0 => after_comma(text, members[index - 1].value.end()).map(|after| {
+      let comma = after - 1;
+      if let Some(line) = whole_line(comma) { line }
+      else if own_line.is_none() && text[after..member.key_start].trim().is_empty() { member_range.start = comma; comma..comma }
+      else { comma..after }
+    }),
+    None => None,
+  };
+  let mut ranges = vec![member_range];
+  if let Some(range) = comma_range.filter(|r| !r.is_empty()) { ranges.push(range); }
+  ranges.sort_by(|a, b| b.start.cmp(&a.start));
+  ranges
+}
+
 fn splice(text: &mut String, start: usize, end: usize, with: &str) { text.replace_range(start..end, with); }
 
 /// 在原文上做一处修改，返回是否真的改了文本。
@@ -204,19 +233,11 @@ fn apply_text_edit(text: &mut String, edit: &Edit) -> Result<bool, String> {
     }
     (Lookup::Found(_, None), None) => Err("只能删除对象里的键".into()),
     (Lookup::Found(_, Some((Node::Object { start: obj_start, end: obj_end, members }, index))), None) => {
-      if members.len() == 1 { splice(text, obj_start + 1, obj_end - 1, ""); return Ok(true); }
-      let member = &members[index]; let last = index + 1 == members.len();
-      // 只删这个键本身（独占一行时连同它的行尾注释和换行）；它前后那些说明别的字段的注释不动。
-      let own_line = if starts_line(text, member.key_start) { line_tail(text, member.value.end()) } else { None };
-      let (start, end) = match own_line {
-        Some(tail) => (line_start(text, member.key_start), tail),
-        None if !last => { let comma = after_comma(text, member.value.end()).ok_or("找不到分隔逗号")?; (member.key_start, comma + text[comma..].len() - text[comma..].trim_start_matches([' ', '\t']).len()) }
-        None => (members[index - 1].value.end(), member.value.end()),
-      };
-      // 删掉最后一个键时，前一个成员后面的逗号也要去掉（逗号可能隔着注释）。
-      let prev_comma = if last && own_line.is_some() { after_comma(text, members[index - 1].value.end()).map(|c| c - 1) } else { None };
-      splice(text, start, end, "");
-      if let Some(comma) = prev_comma { splice(text, comma, comma + 1, ""); }
+      let ranges = removal_ranges(text, members, index);
+      // 对象里只剩这一个键、且除了它没有别的内容（没有注释）时，直接收成 {}。
+      let interior_left = { let mut rest = text[obj_start + 1..obj_end - 1].to_string(); for r in &ranges { rest.replace_range(r.start - obj_start - 1..r.end - obj_start - 1, ""); } rest };
+      if members.len() == 1 && interior_left.trim().is_empty() { splice(text, obj_start + 1, obj_end - 1, ""); return Ok(true); }
+      for range in ranges { splice(text, range.start, range.end, ""); }
       Ok(true)
     }
     (Lookup::Found(..), None) => Err("只能删除对象里的键".into()),
@@ -424,6 +445,17 @@ mod tests {
     }
     let (text, _) = rewrite(SAMPLE, &[edit(json!(["primaryAbility", "stances", "fire", "armRotation"]), None)]).unwrap();
     assert!(text.contains("\"fire\" : {}"));
+    let commented = "{\n  \"idle\" : {\n    // idle stance note\n    \"frontArmFrame\" : \"run.2\"\n  }\n}";
+    let (text, _) = rewrite(commented, &[edit(json!(["idle", "frontArmFrame"]), None)]).unwrap();
+    assert_eq!(text, "{\n  \"idle\" : {\n    // idle stance note\n  }\n}");
+    let leading_comma = "{\n  \"frontArmFrame\" : \"run.2\"\n  ,\n  \"armRotation\" : 0\n}";
+    let (text, _) = rewrite(leading_comma, &[edit(json!(["frontArmFrame"]), None)]).unwrap();
+    assert_eq!(text, "{\n  \"armRotation\" : 0\n}");
+    let (text, _) = rewrite(leading_comma, &[edit(json!(["armRotation"]), None)]).unwrap();
+    assert_eq!(text, "{\n  \"frontArmFrame\" : \"run.2\"\n}");
+    let inline_last = "{ \"a\" : 1, \"b\" : 2 }";
+    let (text, _) = rewrite(inline_last, &[edit(json!(["b"]), None)]).unwrap();
+    assert_eq!(text, "{ \"a\" : 1 }");
   }
 
   #[test]

@@ -31,4 +31,4 @@ To build the installer locally, run `npm run installer`; it is written to `src-t
 
 ## Releasing
 
-Bump nothing by hand: push a tag such as `v0.2.0` (or create a GitHub Release with a new tag). The `Windows installer` workflow sets the app version from the tag, builds the NSIS installer and attaches it to that Release. Version numbers must go up for the installer to treat it as an upgrade.
+No manual version bump is needed: push a tag such as `v0.2.0` (or create a GitHub Release with a new tag). The `Windows installer` workflow sets the app version from the tag, builds the NSIS installer and attaches it to that Release. Version numbers must go up for the installer to treat it as an upgrade.

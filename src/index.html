@@ -32,8 +32,9 @@
           </div>
           <div class="field">
             <label for="itemPath" data-i18n="activeitem">ActiveItem 文件</label>
-            <div class="input-group"><input id="itemPath" class="mono" spellcheck="false" data-i18n-placeholder="itemPlaceholder" placeholder="C:\\...\\weapon.activeitem" /><button id="browseItem" type="button" data-i18n="browse">浏览…</button></div>
+            <div class="input-group"><input id="itemPath" class="mono" spellcheck="false" list="recentItems" data-i18n-placeholder="itemPlaceholder" placeholder="C:\\...\\weapon.activeitem" /><datalist id="recentItems"></datalist><button id="browseItem" type="button" data-i18n="browse">浏览…</button></div>
           </div>
+          <p class="hint drop-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14" /></svg><span data-i18n="dropHint">也可以把 .activeitem 文件拖进窗口</span></p>
         </section>
 
         <section class="card">
@@ -110,6 +111,13 @@
         </div>
       </section>
     </main>
+    <div id="dropOverlay" class="drop-overlay" aria-hidden="true">
+      <div class="drop-target">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14" /></svg>
+        <strong id="dropTitle" data-i18n="dropTitle">松开即可导入</strong>
+        <span id="dropDetail" data-i18n="dropDetail">.activeitem 文件 → 加载物品；Starbound 根目录（含 assets/packed）→ 设为根目录</span>
+      </div>
+    </div>
     <script type="module" src="./main.js"></script>
   </body>
 </html>

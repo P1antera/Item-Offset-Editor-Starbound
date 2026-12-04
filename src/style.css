@@ -330,3 +330,5 @@ canvas {
 .drop-target span { color: var(--muted); max-width: 420px; line-height: 1.5; }
 .drop-overlay.invalid .drop-target { border-color: var(--danger); background: rgba(201, 71, 59, .08); }
 .drop-overlay.invalid .drop-target svg { stroke: var(--danger); }
+.drop-overlay.checking .drop-target { border-color: var(--border-hover); background: rgba(120, 100, 70, .06); }
+.drop-overlay.checking .drop-target svg { stroke: var(--muted); }

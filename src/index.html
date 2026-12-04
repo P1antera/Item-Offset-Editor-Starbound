@@ -92,6 +92,14 @@
             </div>
           </div>
         </section>
+        <section class="card">
+          <h2><span class="step">5</span><span data-i18n="sectionSave">保存</span><span id="dirtyBadge" class="badge" hidden data-i18n="unsaved">有未保存的改动</span></h2>
+          <div class="save-actions">
+            <button id="saveItem" type="button" class="primary" disabled data-i18n="saveItem">写回原文件</button>
+            <button id="exportPatch" type="button" disabled data-i18n="exportPatch">导出 Patch…</button>
+          </div>
+          <p id="saveInfo" class="hint" data-i18n="saveHint">写回会保留注释和格式，首次保存时自动备份为 .bak；原版或别人的物品请导出 Patch 放进自己的 Mod。</p>
+        </section>
       </aside>
 
       <section class="preview">

@@ -1,6 +1,6 @@
 # Starbound Item Pose Editor
 
-An early Windows utility for previewing how Starbound items look in a character's hands and tuning their offsets outside the game. Changes apply to the live preview only.
+An early Windows utility for previewing how Starbound items look in a character's hands and tuning their offsets outside the game, then save the result back to the item or export it as a patch.
 
 ![Starbound Item Pose Editor preview](assets/preview.png)
 
@@ -25,6 +25,11 @@ If your Starbound installation only has `assets/packed.pak`, use the game's asse
 ```
 
 Choose a stance and adjust offsets or rotations in the preview. You can drag to aim and flip the character's facing direction. Both fixed-template and randomly generated guns are supported.
+
+### Saving
+
+- **Save to file** writes your changes back into the `.activeitem`. Only the values you changed are rewritten, so comments, key order and formatting stay as they were. The first save keeps the untouched original next to it as `<name>.activeitem.bak`.
+- **Export patch…** writes a Starbound JSON patch (`<name>.activeitem.patch`) with just your changes. Use it for vanilla items or items from other mods: place it in your own mod at the same path as the original item (the editor shows that path after exporting).
 
 ## Development Build
 

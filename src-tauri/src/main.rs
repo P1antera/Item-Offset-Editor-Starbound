@@ -62,6 +62,18 @@ fn choose_starbound_root() -> Option<String> { rfd::FileDialog::new().set_title(
 #[tauri::command]
 fn choose_activeitem() -> Option<String> { rfd::FileDialog::new().set_title("选择 ActiveItem 文件").add_filter("Starbound ActiveItem", &["activeitem"]).pick_file().map(|path|path.to_string_lossy().to_string()) }
 
+// 检查拖入窗口的路径：文件夹本身或其上级含 assets/packed 时才算 Starbound 根目录。
+#[tauri::command]
+fn inspect_drop_path(path: String) -> Value {
+  let path=Path::new(&path);
+  if path.is_file() { return json!({"kind":"file"}); }
+  if !path.is_dir() { return json!({"kind":"missing"}); }
+  match path.ancestors().find(|candidate|candidate.join("assets/packed").is_dir()) {
+    Some(root) => json!({"kind":"root","root":root.to_string_lossy()}),
+    None => json!({"kind":"folder"}),
+  }
+}
+
 #[tauri::command]
 fn load_activeitem(path: String) -> Result<Value, String> {
   let raw = fs::read_to_string(&path).map_err(|e| err(format!("无法读取 ActiveItem：{e}")))?;
@@ -158,7 +170,7 @@ fn preview_assets(root: String, activeitem_path: String, species: String) -> Map
   result
 }
 
-fn main() { tauri::Builder::default().invoke_handler(tauri::generate_handler![default_root,choose_starbound_root,choose_activeitem,load_activeitem,find_stances,preview_assets,save::save_activeitem,save::export_patch]).run(tauri::generate_context!()).expect("error while running application"); }
+fn main() { tauri::Builder::default().invoke_handler(tauri::generate_handler![default_root,choose_starbound_root,choose_activeitem,inspect_drop_path,load_activeitem,find_stances,preview_assets,save::save_activeitem,save::export_patch]).run(tauri::generate_context!()).expect("error while running application"); }
 
 #[cfg(test)]
 mod tests {

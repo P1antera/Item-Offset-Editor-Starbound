@@ -1,13 +1,20 @@
 name: Windows installer
 
-# Push a tag like v0.2.0 (or create a GitHub Release with a new tag) to build
-# the installer and attach it to that Release. Pull requests and manual runs
-# build the installer too and keep it as a downloadable workflow artifact.
+# Push a tag like v0.2.0 / V2.0.0 (or create a GitHub Release with a new tag)
+# to build the installer and attach it to that Release. To add the installer
+# to an existing Release, run this workflow by hand and enter its tag.
+# Pull requests and manual runs without a tag build the installer too and keep
+# it as a downloadable workflow artifact.
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "V*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build and attach the installer to (e.g. V2.0.0). Leave empty to only build."
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -15,8 +22,12 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - uses: actions/setup-node@v4
         with:
@@ -29,10 +40,10 @@ jobs:
           workspaces: src-tauri -> target
 
       - name: Use the tag as the app version
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.RELEASE_TAG != ''
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}".TrimStart("v")
+          $version = $env:RELEASE_TAG.TrimStart("v", "V")
           $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
           $conf.version = $version
           $conf | ConvertTo-Json -Depth 20 | Set-Content src-tauri/tauri.conf.json -Encoding utf8
@@ -40,19 +51,19 @@ jobs:
       - run: npm install
 
       - name: Build and publish to the Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.RELEASE_TAG != ''
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: Starbound Item Pose Editor ${{ github.ref_name }}
+          tagName: ${{ env.RELEASE_TAG }}
+          releaseName: Starbound Item Pose Editor ${{ env.RELEASE_TAG }}
           releaseBody: Download the *-setup.exe below and run it. Installing over an older version upgrades it in place and keeps your settings.
           releaseDraft: false
           tauriScript: npm run tauri
 
       - name: Build only
-        if: "!startsWith(github.ref, 'refs/tags/v')"
+        if: env.RELEASE_TAG == ''
         uses: tauri-apps/tauri-action@v0
         with:
           tauriScript: npm run tauri

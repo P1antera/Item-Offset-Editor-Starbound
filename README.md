@@ -4,7 +4,7 @@ An early Windows utility for previewing how Starbound items look in a character'
 
 ![Starbound Item Pose Editor preview](assets/preview.png)
 
-I built this small tool with Codex to avoid repeatedly launching the game just to test an item's offset. The project is still in an early stage, and I may add more features and rendering compatibility as my own needs evolve.
+I built this small tool with Codex and Claude to avoid repeatedly launching the game just to test an item's offset. The project is still in an early stage, and I may add more features and rendering compatibility as my own needs evolve.
 
 ## Install
 

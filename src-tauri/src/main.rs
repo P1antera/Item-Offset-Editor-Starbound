@@ -60,6 +60,10 @@ fn choose_starbound_root() -> Option<String> { rfd::FileDialog::new().set_title(
 #[tauri::command]
 fn choose_activeitem() -> Option<String> { rfd::FileDialog::new().set_title("选择 ActiveItem 文件").add_filter("Starbound ActiveItem", &["activeitem"]).pick_file().map(|path|path.to_string_lossy().to_string()) }
 
+// 拖入窗口的路径若是文件夹，则当作 Starbound 根目录。
+#[tauri::command]
+fn path_is_dir(path: String) -> bool { Path::new(&path).is_dir() }
+
 #[tauri::command]
 fn load_activeitem(path: String) -> Result<Value, String> {
   let raw = fs::read_to_string(&path).map_err(|e| err(format!("无法读取 ActiveItem：{e}")))?;
@@ -156,7 +160,7 @@ fn preview_assets(root: String, activeitem_path: String, species: String) -> Map
   result
 }
 
-fn main() { tauri::Builder::default().invoke_handler(tauri::generate_handler![default_root,choose_starbound_root,choose_activeitem,load_activeitem,find_stances,preview_assets]).run(tauri::generate_context!()).expect("error while running application"); }
+fn main() { tauri::Builder::default().invoke_handler(tauri::generate_handler![default_root,choose_starbound_root,choose_activeitem,path_is_dir,load_activeitem,find_stances,preview_assets]).run(tauri::generate_context!()).expect("error while running application"); }
 
 #[cfg(test)]
 mod tests {

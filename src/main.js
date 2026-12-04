@@ -1,7 +1,7 @@
 const invoke=window.__TAURI__&&window.__TAURI__.core&&window.__TAURI__.core.invoke;
 const $=id=>document.getElementById(id),fields=["offsetX","offsetY","weaponRotation","armRotation","frontArmFrame","backArmFrame"],baseFields=["baseOffsetX","baseOffsetY"];
 let item,currentPath,facing=1,aim=0,assets={},generatedWeapon=null,itemPartOffset=[0,0],itemPartName="middle",itemPartOffsetSource="baseOffset",humanoidConfig={};
-let original=null,loadedPath="",stancePaths=[],initialPart={offset:[0,0],source:"animationCustom",name:"middle"},saveArmed=0,saving=false,itemGeneration=0,saveState={key:"saveHint",values:{},state:""};
+let original=null,loadedPath="",stancePaths=[],initialPart={offset:[0,0],source:"animationCustom",name:"middle"},saving=false,itemGeneration=0,saveState={key:"saveHint",values:{},state:""};
 const canvas=$("scene"),ctx=canvas.getContext("2d"),scene={width:760,height:620};
 // Starbound 贴图坐标为 8 px / 世界单位，因此 0.125 单位恰为 1 个游戏像素。
 // 预览将每个贴图像素放大 4 倍，所以 1 单位在画布上是 8 * 4 = 32 像素。
@@ -10,26 +10,28 @@ function themeColor(name,fallback){return getComputedStyle(document.documentElem
 const PoseModel={scale:4,unitPixels:32,armBase:{x:0,y:0},handReach:12};
 
 const messages={
-  "zh-CN":{language:"语言",root:"Starbound 根目录",activeitem:"ActiveItem 文件",browse:"浏览…",character:"角色",humanTemplate:"人类模板",stance:"姿势（Stance）",baseOffsetX:"baseOffset X（0.125 = 1 游戏像素）",baseOffsetY:"baseOffset Y（0.125 = 1 游戏像素）",weaponOffsetX:"weaponOffset X（0.125 = 1 游戏像素）",weaponOffsetY:"weaponOffset Y（0.125 = 1 游戏像素）",weaponRotation:"weaponRotation°",armRotation:"armRotation°",frontArmFrame:"前臂帧",backArmFrame:"后臂帧",showGuides:"显示锚点与瞄准线",baseLoading:"贴图基础偏移：读取中…",flip:"切换左右朝向",canvasLabel:"持物姿势预览",canvasHelp:"在画布任意处拖动可修改瞄准角",legendAim:"瞄准方向",legendHand:"手部锚点",subtitle:"ActiveItem 持物姿势预览",sectionFiles:"文件",sectionPose:"角色与姿势",sectionOffset:"偏移",sectionRotation:"旋转与手臂帧",unitHint:"0.125 = 1 游戏像素",previewTitle:"预览",itemPlaceholder:"C:\\...\\weapon.activeitem",statusInit:"正在初始化…",selectItem:"请选择 ActiveItem 文件",rootSelected:"已选择 Starbound 根目录",loaded:"已加载 {count} 个 stance；{kind}",randomTemplate:"随机模板已组合",fixedTemplate:"固定模板已加载",baseInfo:"贴图基础偏移来源：{source}；预览值：[{value}]",bodyOrigin:"身体原点",sectionSave:"保存",unsaved:"有未保存的改动",saveItem:"写回原文件",exportPatch:"导出 Patch…",saveHint:"写回会保留注释和格式，首次保存时自动备份为 .bak；原版或别人的物品请导出 Patch 放进自己的 Mod。",vanillaWarn:"这是游戏原版资源文件，直接改写会影响所有存档，游戏更新时也可能被覆盖，更推荐导出 Patch。确定要改写的话，5 秒内再点一次。",saved:"已写回 {count} 处改动。",savedBackup:"已写回 {count} 处改动，原始文件备份在 {backup}",exported:"已导出 {count} 条 Patch 操作：{file}。把它放到你 Mod 里的 {asset} 就会生效。",exportedNoPath:"已导出 {count} 条 Patch 操作：{file}。放到你 Mod 里与原物品相同的相对路径下就会生效。"},
-  en:{language:"Language",root:"Starbound Root Directory",activeitem:"ActiveItem File",browse:"Browse…",character:"Character",humanTemplate:"Human Template",stance:"Stance",baseOffsetX:"baseOffset X (0.125 = 1 game pixel)",baseOffsetY:"baseOffset Y (0.125 = 1 game pixel)",weaponOffsetX:"weaponOffset X (0.125 = 1 game pixel)",weaponOffsetY:"weaponOffset Y (0.125 = 1 game pixel)",weaponRotation:"weaponRotation°",armRotation:"armRotation°",frontArmFrame:"Front arm frame",backArmFrame:"Back arm frame",showGuides:"Show anchors and aim line",baseLoading:"Sprite base offset: loading…",flip:"Flip facing",canvasLabel:"Held-item pose preview",canvasHelp:"Drag anywhere on the canvas to change the aim angle",legendAim:"Aim direction",legendHand:"Hand anchor",subtitle:"ActiveItem holding-pose preview",sectionFiles:"Files",sectionPose:"Character & stance",sectionOffset:"Offsets",sectionRotation:"Rotation & arm frames",unitHint:"0.125 = 1 game pixel",previewTitle:"Preview",itemPlaceholder:"C:\\...\\weapon.activeitem",statusInit:"Initializing…",selectItem:"Choose an ActiveItem file",rootSelected:"Starbound root selected",loaded:"Loaded {count} stance(s); {kind}",randomTemplate:"random template assembled",fixedTemplate:"fixed template loaded",baseInfo:"Sprite base-offset source: {source}; preview: [{value}]",bodyOrigin:"Body origin",sectionSave:"Save",unsaved:"Unsaved changes",saveItem:"Save to file",exportPatch:"Export patch…",saveHint:"Saving keeps comments and formatting, and backs up the original as .bak the first time. For vanilla or other people's items, export a patch into your own mod.",vanillaWarn:"This is a vanilla asset file. Editing it affects every save and a game update may overwrite it, so exporting a patch is recommended. Click again within 5 seconds to save anyway.",saved:"Saved {count} change(s).",savedBackup:"Saved {count} change(s). Original backed up to {backup}",exported:"Exported {count} patch operation(s) to {file}. Put it at {asset} in your mod.",exportedNoPath:"Exported {count} patch operation(s) to {file}. Put it in your mod at the same relative path as the original item."}
+  "zh-CN":{language:"语言",root:"Starbound 根目录",activeitem:"ActiveItem 文件",browse:"浏览…",character:"角色",humanTemplate:"人类模板",stance:"姿势（Stance）",baseOffsetX:"baseOffset X（0.125 = 1 游戏像素）",baseOffsetY:"baseOffset Y（0.125 = 1 游戏像素）",weaponOffsetX:"weaponOffset X（0.125 = 1 游戏像素）",weaponOffsetY:"weaponOffset Y（0.125 = 1 游戏像素）",weaponRotation:"weaponRotation°",armRotation:"armRotation°",frontArmFrame:"前臂帧",backArmFrame:"后臂帧",showGuides:"显示锚点与瞄准线",baseLoading:"贴图基础偏移：读取中…",flip:"切换左右朝向",canvasLabel:"持物姿势预览",canvasHelp:"在画布任意处拖动可修改瞄准角",legendAim:"瞄准方向",legendHand:"手部锚点",subtitle:"ActiveItem 持物姿势预览",sectionFiles:"文件",sectionPose:"角色与姿势",sectionOffset:"偏移",sectionRotation:"旋转与手臂帧",unitHint:"0.125 = 1 游戏像素",previewTitle:"预览",itemPlaceholder:"C:\\...\\weapon.activeitem",statusInit:"正在初始化…",selectItem:"请选择 ActiveItem 文件",rootSelected:"已选择 Starbound 根目录",loaded:"已加载 {count} 个 stance；{kind}",randomTemplate:"随机模板已组合",fixedTemplate:"固定模板已加载",baseInfo:"贴图基础偏移来源：{source}；预览值：[{value}]",bodyOrigin:"身体原点",sectionSave:"保存",unsaved:"有未保存的改动",saveItem:"写回原文件",exportPatch:"导出 Patch…",saveHint:"写回会保留注释和格式；需要的话可在确认时勾选生成 .bak 备份；原版或别人的物品请导出 Patch 放进自己的 Mod。",saved:"已写回 {count} 处改动。",savedBackup:"已写回 {count} 处改动，原始文件备份在 {backup}",exported:"已导出 {count} 条 Patch 操作：{file}。把它放到你 Mod 里的 {asset} 就会生效。",exportedNoPath:"已导出 {count} 条 Patch 操作：{file}。放到你 Mod 里与原物品相同的相对路径下就会生效。"},
+  en:{language:"Language",root:"Starbound Root Directory",activeitem:"ActiveItem File",browse:"Browse…",character:"Character",humanTemplate:"Human Template",stance:"Stance",baseOffsetX:"baseOffset X (0.125 = 1 game pixel)",baseOffsetY:"baseOffset Y (0.125 = 1 game pixel)",weaponOffsetX:"weaponOffset X (0.125 = 1 game pixel)",weaponOffsetY:"weaponOffset Y (0.125 = 1 game pixel)",weaponRotation:"weaponRotation°",armRotation:"armRotation°",frontArmFrame:"Front arm frame",backArmFrame:"Back arm frame",showGuides:"Show anchors and aim line",baseLoading:"Sprite base offset: loading…",flip:"Flip facing",canvasLabel:"Held-item pose preview",canvasHelp:"Drag anywhere on the canvas to change the aim angle",legendAim:"Aim direction",legendHand:"Hand anchor",subtitle:"ActiveItem holding-pose preview",sectionFiles:"Files",sectionPose:"Character & stance",sectionOffset:"Offsets",sectionRotation:"Rotation & arm frames",unitHint:"0.125 = 1 game pixel",previewTitle:"Preview",itemPlaceholder:"C:\\...\\weapon.activeitem",statusInit:"Initializing…",selectItem:"Choose an ActiveItem file",rootSelected:"Starbound root selected",loaded:"Loaded {count} stance(s); {kind}",randomTemplate:"random template assembled",fixedTemplate:"fixed template loaded",baseInfo:"Sprite base-offset source: {source}; preview: [{value}]",bodyOrigin:"Body origin",sectionSave:"Save",unsaved:"Unsaved changes",saveItem:"Save to file",exportPatch:"Export patch…",saveHint:"Saving keeps comments and formatting; tick the backup option when confirming to keep a .bak copy. For vanilla or other people's items, export a patch into your own mod.",saved:"Saved {count} change(s).",savedBackup:"Saved {count} change(s). Original backed up to {backup}",exported:"Exported {count} patch operation(s) to {file}. Put it at {asset} in your mod.",exportedNoPath:"Exported {count} patch operation(s) to {file}. Put it in your mod at the same relative path as the original item."}
 };
 Object.assign(messages["zh-CN"],{dropHint:"也可以把 .activeitem 文件拖进窗口",dropTitle:"松开即可导入",dropDetail:".activeitem 文件 → 加载物品；Starbound 根目录（含 assets/packed）→ 设为根目录",dropInvalid:"这里只认 .activeitem 文件或 Starbound 根目录",dropNotRoot:"这个文件夹里找不到 assets/packed，不是 Starbound 根目录；已保留原来的路径",dropRejected:"没有可导入的内容：请拖入 .activeitem 文件，或 Starbound 根目录文件夹"});
 Object.assign(messages.en,{dropHint:"You can also drag an .activeitem file into the window",dropTitle:"Drop to import",dropDetail:".activeitem file → load the item; Starbound root (with assets/packed) → use as root",dropInvalid:"Only .activeitem files or the Starbound root can be dropped",dropNotRoot:"No assets/packed in that folder, so it isn't a Starbound root; kept the previous path",dropRejected:"Nothing to import: drop an .activeitem file or the Starbound root folder"});
 Object.assign(messages["zh-CN"],{avian:"鸟人（Avian）",apex:"猿人（Apex）",floran:"叶族（Floran）",glitch:"机器人（Glitch）",hylotl:"鱼人（Hylotl）"});
 Object.assign(messages.en,{avian:"Avian",apex:"Apex",floran:"Floran",glitch:"Glitch",hylotl:"Hylotl"});
+Object.assign(messages["zh-CN"],{undo:"撤销",redo:"重做",undoTitle:"撤销（Ctrl+Z）",redoTitle:"重做（Ctrl+Y / Ctrl+Shift+Z）",undone:"已撤销一步 · {stance}",redone:"已重做一步 · {stance}",noValue:"（无）",itemWide:"物品贴图（整件物品）",confirmTitle:"确认写回原文件？",confirmCount:"将改写以下 {count} 处数值：",confirmVanilla:"注意：这是游戏原版资源文件。直接改写会影响所有存档，游戏更新时也可能被覆盖，更推荐导出 Patch。",confirmOk:"确认写回",confirmCancel:"取消",saveCancelled:"已取消写回，文件没有改动。",confirmBackup:"同时生成 .bak 备份（保留本次写回前的文件；已有 .bak 时不覆盖）",saveItemChanged:"确认期间已切换到别的物品，这次写回已取消，没有改动任何文件。",savedBackupKept:"已写回 {count} 处改动。已有备份 {backup}，保留了最早的那份，没有覆盖。"});
+Object.assign(messages.en,{undo:"Undo",redo:"Redo",undoTitle:"Undo (Ctrl+Z)",redoTitle:"Redo (Ctrl+Y / Ctrl+Shift+Z)",undone:"Undid one step · {stance}",redone:"Redid one step · {stance}",noValue:"(none)",itemWide:"Item sprite (whole item)",confirmTitle:"Write changes to the original file?",confirmCount:"These {count} value(s) will be rewritten:",confirmVanilla:"Heads up: this is a vanilla asset file. Editing it affects every save and a game update may overwrite it, so exporting a patch is recommended.",confirmOk:"Save to file",confirmCancel:"Cancel",saveCancelled:"Save cancelled. The file was not changed.",confirmBackup:"Also make a .bak backup (the file as it is before this save; an existing .bak is kept)",saveItemChanged:"Another item was loaded while confirming, so this save was cancelled and no file was changed.",savedBackupKept:"Saved {count} change(s). A backup already exists at {backup}; kept that original and did not overwrite it."});
 let uiLanguage=(()=>{try{return localStorage.getItem("itemPoseEditor.language")==="en"?"en":"zh-CN"}catch(_){return"zh-CN"}})(),statusState={key:"statusInit",values:{},error:false};
 function t(key,values={}){return(messages[uiLanguage][key]||messages["zh-CN"][key]||key).replace(/\{(\w+)\}/g,(_,name)=>String(values[name]===undefined?"":values[name]))}
 function setBaseInfo(){ $("baseInfo").textContent=t("baseInfo",{source:itemPartOffsetSource==="baseOffset"?"baseOffset":"animationCustom",value:itemPartOffset.join(", ")}) }
 function statusKey(key,values={},error=false){statusState={key,values,error};status(t(key,values),error,true)}
-function applyLanguage(){document.documentElement.lang=uiLanguage;document.title="Starbound Item Pose Editor";document.querySelectorAll("[data-i18n]").forEach(node=>node.textContent=t(node.dataset.i18n));document.querySelectorAll("[data-i18n-placeholder]").forEach(node=>node.placeholder=t(node.dataset.i18nPlaceholder));document.querySelectorAll("[data-i18n-aria]").forEach(node=>node.setAttribute("aria-label",t(node.dataset.i18nAria)));$("language").value=uiLanguage;if(statusState.key)status(t(statusState.key,statusState.values),statusState.error,true);if(item)setBaseInfo();renderSaveInfo();render()}
+function applyLanguage(){document.documentElement.lang=uiLanguage;document.title="Starbound Item Pose Editor";document.querySelectorAll("[data-i18n]").forEach(node=>node.textContent=t(node.dataset.i18n));document.querySelectorAll("[data-i18n-placeholder]").forEach(node=>node.placeholder=t(node.dataset.i18nPlaceholder));document.querySelectorAll("[data-i18n-title]").forEach(node=>node.title=t(node.dataset.i18nTitle));document.querySelectorAll("[data-i18n-aria]").forEach(node=>node.setAttribute("aria-label",t(node.dataset.i18nAria)));$("language").value=uiLanguage;if(statusState.key)status(t(statusState.key,statusState.values),statusState.error,true);if(item)setBaseInfo();renderSaveInfo();render()}
 
 function status(message,error=false,preserveState=false){if(!preserveState)statusState={key:null,values:{},error};$("status").textContent=message;$("statusPill").dataset.state=error?"error":statusState.key==="loaded"?"ok":statusState.key==="statusInit"?"busy":"idle"}
 function syncCanvas(){const rect=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1;scene.width=rect.width;scene.height=rect.height;const width=Math.round(scene.width*dpr),height=Math.round(scene.height*dpr);if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false}
 function stance(){return currentPath?currentPath.split(".").reduce((v,k)=>v&&v[k],item)||{}:{}}
 function populate(){const s=stance(),o=s.weaponOffset||[0,0];$("baseOffsetX").value=itemPartOffset[0]||0;$("baseOffsetY").value=itemPartOffset[1]||0;$("offsetX").value=o[0];$("offsetY").value=o[1];$("weaponRotation").value=s.weaponRotation||0;$("armRotation").value=s.armRotation||0;$("frontArmFrame").value=s.frontArmFrame||"";$("backArmFrame").value=s.backArmFrame||"";render()}
-function update(){const s=stance();s.weaponOffset=[Number($("offsetX").value)||0,Number($("offsetY").value)||0];s.weaponRotation=Number($("weaponRotation").value)||0;s.armRotation=Number($("armRotation").value)||0;s.frontArmFrame=$("frontArmFrame").value||undefined;s.backArmFrame=$("backArmFrame").value||undefined;refreshDirty();render()}
+function update(){History.touch();const s=stance();s.weaponOffset=[Number($("offsetX").value)||0,Number($("offsetY").value)||0];s.weaponRotation=Number($("weaponRotation").value)||0;s.armRotation=Number($("armRotation").value)||0;s.frontArmFrame=$("frontArmFrame").value||undefined;s.backArmFrame=$("backArmFrame").value||undefined;refreshDirty();render()}
 function nestedPartProperties(){item.animationCustom=item.animationCustom||{};item.animationCustom.animatedParts=item.animationCustom.animatedParts||{};item.animationCustom.animatedParts.parts=item.animationCustom.animatedParts.parts||{};const part=item.animationCustom.animatedParts.parts[itemPartName]=item.animationCustom.animatedParts.parts[itemPartName]||{};return part.properties=part.properties||{}}
-function updateBase(){itemPartOffset=[Number($("baseOffsetX").value)||0,Number($("baseOffsetY").value)||0];if(itemPartOffsetSource==="baseOffset")item.baseOffset=[...itemPartOffset];else {nestedPartProperties().offset=[...itemPartOffset];itemPartOffsetSource="animationCustom"}if(generatedWeapon)generatedWeapon.baseOffset=[...itemPartOffset];setBaseInfo();refreshDirty();render()}
+function updateBase(){History.touch();itemPartOffset=[Number($("baseOffsetX").value)||0,Number($("baseOffsetY").value)||0];if(itemPartOffsetSource==="baseOffset")item.baseOffset=[...itemPartOffset];else {nestedPartProperties().offset=[...itemPartOffset];itemPartOffsetSource="animationCustom"}if(generatedWeapon)generatedWeapon.baseOffset=[...itemPartOffset];setBaseInfo();refreshDirty();render()}
 function layer(data){if(!data||!data.image)return null;const image=new Image();image.src=data.image;return{image,frames:data.frames||null}}
 function named(frames,name){if(!frames||!frames.frameGrid||!name)return null;let n=name,a=frames.aliases||{},seen={};while(a[n]&&!seen[n]){seen[n]=true;n=a[n]}const rows=frames.frameGrid.names||[];for(let y=0;y<rows.length;y++)for(let x=0;x<rows[y].length;x++)if(rows[y][x]===n)return{x,y};return null}
 function first(frames){const rows=frames&&frames.frameGrid&&frames.frameGrid.names||[];for(let y=0;y<rows.length;y++)for(let x=0;x<rows[y].length;x++)if(typeof rows[y][x]==="string")return{x,y};return null}
@@ -63,15 +65,20 @@ function renderSaveInfo(){const node=$("saveInfo");node.textContent=saveState.ke
 function isVanillaAsset(path){const norm=p=>p.replace(/\\/g,"/").replace(/\/+$/,"").toLowerCase(),packed=norm($("root").value)+"/assets/packed/";return norm(path).startsWith(packed)}
 // 保存时以发请求那一刻的快照作为新基线：请求途中继续输入的值仍算未保存；期间若已换成别的物品，旧回调直接作废。
 async function saveItem(){
+  History.close();
   const edits=collectEdits();if(!edits.length||saving)return;
-  if(isVanillaAsset(loadedPath)&&Date.now()-saveArmed>5000){saveArmed=Date.now();setSaveInfo("vanillaWarn",{},"warn");return}
-  saveArmed=0;saving=true;
+  // 写回前先弹窗逐项列出“旧值 → 新值”，确认后才真正改文件；原版资源额外给出警告。
+  // 路径、物品代次、改动和保存基线都在弹窗前一次取好：写入的必须正是弹窗里展示的那个文件和那些值。
   const generation=itemGeneration,path=loadedPath,snapshot=clone(item),partSnapshot=[...itemPartOffset];
+  saving=true;
+  let confirmed=false;try{confirmed=await confirmSave(edits,path,isVanillaAsset(path))}finally{if(!confirmed)saving=false}
+  if(generation!==itemGeneration||path!==loadedPath){saving=false;setSaveInfo("saveItemChanged",{},"warn");return}
+  if(!confirmed){setSaveInfo("saveCancelled");return}
   try{
-    const result=await invoke("save_activeitem",{path,edits});
+    const result=await invoke("save_activeitem",{path,edits,backup:$("confirmBackup").checked});
     if(generation!==itemGeneration)return;
     original=snapshot;initialPart.offset=partSnapshot;refreshDirty();
-    setSaveInfo(result.backup?"savedBackup":"saved",{count:result.changed,backup:result.backup},"ok");
+    setSaveInfo(result.backup?"savedBackup":result.existingBackup?"savedBackupKept":"saved",{count:result.changed,backup:result.backup||result.existingBackup},"ok");
   }catch(e){if(generation===itemGeneration)setSaveInfo(null,{},"error",String(e))}
   finally{saving=false}
 }
@@ -95,8 +102,8 @@ function preferredStance(paths){return paths.find(path=>path==="primaryAbility.s
 async function load(path=$("itemPath").value){path=String(path||"").trim();if(!path)return;const token=++loadSeq;let species=$("species").value,root=$("root").value;previewSeq++;try{const nextItem=await invoke("load_activeitem",{path}),paths=await invoke("find_stances",{value:nextItem});let result=await fetchPreview(root,path,species);if(token!==loadSeq)return;
   // 加载途中换了根目录或种族：先按当前设置重新取资源，再按首次加载提交，基础偏移和保存基线都以最新结果为准。
   while(root!==$("root").value||species!==$("species").value){root=$("root").value;species=$("species").value;result=await fetchPreview(root,path,species);if(token!==loadSeq)return}
-  itemGeneration++;previewSeq++;item=nextItem;original=clone(nextItem);stancePaths=paths;saveArmed=0;setSaveInfo("saveHint");loadedPath=lastLoadedPath=path;$("itemPath").value=path;const select=$("stance");select.innerHTML="";paths.forEach(p=>select.add(new Option(p,p)));currentPath=preferredStance(paths);select.value=currentPath||"";applyPreview(result,true);populate();refreshDirty();statusKey("loaded",{count:paths.length,kind:t(generatedWeapon?"randomTemplate":"fixedTemplate")});rememberItem(path)}catch(e){if(token===loadSeq)status(String(e),true)}}
-const ROOT_KEY="itemPoseEditor.starboundRoot",saveRoot=()=>{try{localStorage.setItem(ROOT_KEY,$("root").value.trim())}catch(_){ }};$("browseRoot").onclick=async()=>{const path=await invoke("choose_starbound_root");if(path){$("root").value=path;saveRoot();statusKey("rootSelected")}};$("root").addEventListener("change",saveRoot);$("browseItem").onclick=async()=>{const path=await invoke("choose_activeitem");if(path)await load(path)};$("stance").onchange=e=>{currentPath=e.target.value;populate()};$("saveItem").onclick=saveItem;$("exportPatch").onclick=exportPatch;$("flip").onclick=()=>{facing*=-1;render()};$("species").onchange=preview;$("showGuides").onchange=render;$("language").onchange=e=>{uiLanguage=e.target.value;try{localStorage.setItem("itemPoseEditor.language",uiLanguage)}catch(_){ }applyLanguage()};fields.forEach(id=>$(id).addEventListener("input",update));baseFields.forEach(id=>$(id).addEventListener("input",updateBase));canvas.addEventListener("pointermove",e=>{if(e.buttons!==1)return;const r=canvas.getBoundingClientRect(),rootX=r.width/2,rootY=r.height*.556,x=e.clientX-r.left-rootX,y=rootY-(e.clientY-r.top);aim=Math.atan2(y,x*facing);render()});if(window.ResizeObserver)new ResizeObserver(()=>render()).observe(canvas);else window.addEventListener("resize",render);
+  itemGeneration++;previewSeq++;if($("saveConfirm").open)$("saveConfirm").close("");item=nextItem;original=clone(nextItem);stancePaths=paths;setSaveInfo("saveHint");loadedPath=lastLoadedPath=path;$("itemPath").value=path;const select=$("stance");select.innerHTML="";paths.forEach(p=>select.add(new Option(p,p)));currentPath=preferredStance(paths);select.value=currentPath||"";applyPreview(result,true);populate();refreshDirty();History.reset();statusKey("loaded",{count:paths.length,kind:t(generatedWeapon?"randomTemplate":"fixedTemplate")});rememberItem(path)}catch(e){if(token===loadSeq)status(String(e),true)}}
+const ROOT_KEY="itemPoseEditor.starboundRoot",saveRoot=()=>{try{localStorage.setItem(ROOT_KEY,$("root").value.trim())}catch(_){ }};$("browseRoot").onclick=async()=>{const path=await invoke("choose_starbound_root");if(path){$("root").value=path;saveRoot();statusKey("rootSelected")}};$("root").addEventListener("change",saveRoot);$("browseItem").onclick=async()=>{const path=await invoke("choose_activeitem");if(path)await load(path)};$("stance").onchange=e=>{History.close();currentPath=e.target.value;populate()};$("saveItem").onclick=saveItem;$("exportPatch").onclick=exportPatch;$("flip").onclick=()=>{facing*=-1;render()};$("species").onchange=preview;$("showGuides").onchange=render;$("language").onchange=e=>{uiLanguage=e.target.value;try{localStorage.setItem("itemPoseEditor.language",uiLanguage)}catch(_){ }applyLanguage()};fields.forEach(id=>$(id).addEventListener("input",update));baseFields.forEach(id=>$(id).addEventListener("input",updateBase));canvas.addEventListener("pointermove",e=>{if(e.buttons!==1)return;const r=canvas.getBoundingClientRect(),rootX=r.width/2,rootY=r.height*.556,x=e.clientX-r.left-rootX,y=rootY-(e.clientY-r.top);aim=Math.atan2(y,x*facing);render()});if(window.ResizeObserver)new ResizeObserver(()=>render()).observe(canvas);else window.addEventListener("resize",render);
 // 最近打开的 ActiveItem：存在 localStorage，作为路径输入框的下拉建议。
 const RECENT_KEY="itemPoseEditor.recentItems",RECENT_MAX=8;
 function recentItems(){try{const list=JSON.parse(localStorage.getItem(RECENT_KEY)||"[]");return Array.isArray(list)?list.filter(v=>typeof v==="string"):[]}catch(_){return[]}}
@@ -122,3 +129,73 @@ function onDragDrop(type,payload){if(type==="enter")showDrop(payload&&payload.pa
 ["dragover","drop"].forEach(name=>window.addEventListener(name,e=>e.preventDefault()));
 
 (async()=>{applyLanguage();renderRecent();try{let saved="";try{saved=localStorage.getItem(ROOT_KEY)||""}catch(_){ }$("root").value=saved||await invoke("default_root");statusKey("selectItem")}catch(e){status(String(e),true)}})();
+
+// ---------- 撤销 / 重做 ----------
+// 每条记录是一份完整的可编辑状态快照（物品 JSON + 基础偏移）。连续输入同一处时合并成一步：
+// 停顿 0.7 秒、字段失焦/提交（change）、切换姿势、撤销或保存都会结束当前这一步。
+const History=(()=>{
+  const LIMIT=200,IDLE_MS=700;
+  const undo=[],redo=[];let committed=null,open=false,timer=0;
+  const snap=()=>item?{item:clone(item),part:[...itemPartOffset],source:itemPartOffsetSource,path:currentPath}:null;
+  const sameState=(a,b)=>a&&b&&same(a.item,b.item)&&same(a.part,b.part);
+  function refresh(){$("undoEdit").disabled=!undo.length;$("redoEdit").disabled=!redo.length}
+  function close(){clearTimeout(timer);if(!open)return;open=false;const now=snap();if(sameState(undo[undo.length-1],now))undo.pop();else{committed=now;redo.length=0}refresh()}
+  function touch(){if(!item)return;if(!open){if(!committed)committed=snap();undo.push({...committed,path:currentPath});if(undo.length>LIMIT)undo.shift();open=true}clearTimeout(timer);timer=setTimeout(close,IDLE_MS);refresh()}
+  function restore(entry){item=clone(entry.item);itemPartOffset=[...entry.part];itemPartOffsetSource=entry.source;if(generatedWeapon)generatedWeapon.baseOffset=[...itemPartOffset];if(entry.path&&stancePaths.includes(entry.path)){currentPath=entry.path;$("stance").value=entry.path}setBaseInfo();populate();refreshDirty();committed=snap()}
+  // 撤销时跳回被改动的那个姿势，免得“撤了但看不到变化”。
+  function step(from,to,kind){close();if(!from.length||saving)return;const entry=from.pop();to.push({...snap(),path:entry.path});restore(entry);refresh();statusKey(kind,{stance:entry.path||""})}
+  return{
+    touch,close,
+    undo:()=>step(undo,redo,"undone"),
+    redo:()=>step(redo,undo,"redone"),
+    reset(){clearTimeout(timer);open=false;undo.length=0;redo.length=0;committed=snap();refresh()}
+  };
+})();
+fields.concat(baseFields).forEach(id=>$(id).addEventListener("change",()=>History.close()));
+$("undoEdit").onclick=History.undo;$("redoEdit").onclick=History.redo;
+// Ctrl+Z 撤销；Ctrl+Y 或 Ctrl+Shift+Z 重做。路径输入框保留浏览器自带的文字撤销。
+window.addEventListener("keydown",e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.altKey)return;
+  const key=e.key.toLowerCase();if(key!=="z"&&key!=="y")return;
+  if($("saveConfirm").open)return;
+  const target=e.target;if(target&&(target.id==="root"||target.id==="itemPath"))return;
+  e.preventDefault();
+  if(key==="y"||e.shiftKey)History.redo();else History.undo();
+},true);
+
+// ---------- 写回确认 ----------
+const fmtValue=v=>v===undefined||v===null?t("noValue"):Array.isArray(v)?"["+v.map(x=>typeof x==="number"?+x.toFixed(4):x).join(", ")+"]":typeof v==="number"?String(+v.toFixed(4)):String(v);
+const isStanceField=field=>Object.prototype.hasOwnProperty.call(STANCE_DEFAULTS,field);
+function describeEdit(edit){
+  const field=edit.path[edit.path.length-1];
+  if(!isStanceField(field))return{where:t("itemWide"),field:"baseOffset",before:initialPart.offset,after:edit.value};
+  const before=valueAt(original,edit.path);
+  return{where:edit.path.slice(0,-1).join("."),field,before:before===undefined?STANCE_DEFAULTS[field]:before,after:edit.value};
+}
+function confirmSave(edits,path,vanilla){
+  const dialog=$("saveConfirm"),list=$("confirmList");
+  $("confirmFile").textContent=path;
+  $("confirmVanilla").hidden=!vanilla;
+  $("confirmCount").textContent=t("confirmCount",{count:edits.length});
+  list.innerHTML="";
+  let lastWhere=null;
+  for(const edit of edits){
+    const d=describeEdit(edit);
+    if(d.where!==lastWhere){const head=document.createElement("li");head.className="where mono";head.textContent=d.where;list.append(head);lastWhere=d.where}
+    const row=document.createElement("li");row.className="change";
+    const name=document.createElement("span");name.className="field-name mono";name.textContent=d.field;
+    const from=document.createElement("span");from.className="old mono";from.textContent=fmtValue(d.before);
+    const arrow=document.createElement("span");arrow.className="arrow";arrow.textContent="→";
+    const to=document.createElement("span");to.className="new mono";to.textContent=fmtValue(d.after);
+    row.append(name,from,arrow,to);list.append(row);
+  }
+  dialog.returnValue="";
+  return new Promise(resolve=>{
+    dialog.addEventListener("close",()=>resolve(dialog.returnValue==="ok"),{once:true});
+    dialog.showModal();$("confirmCancel").focus();
+  });
+}
+// .bak 备份默认不生成；勾选状态记在本地，下次打开仍然保持。
+const BACKUP_KEY="itemPoseEditor.makeBackup";
+try{$("confirmBackup").checked=localStorage.getItem(BACKUP_KEY)==="1"}catch(_){ }
+$("confirmBackup").addEventListener("change",e=>{try{localStorage.setItem(BACKUP_KEY,e.target.checked?"1":"0")}catch(_){ }});

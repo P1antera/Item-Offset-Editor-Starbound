@@ -355,27 +355,29 @@ pub fn asset_path(file: &Path, game_root: &Path) -> Option<String> {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SaveResult { changed: usize, backup: Option<String> }
+pub struct SaveResult { changed: usize, backup: Option<String>, existing_backup: Option<String> }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportResult { file: String, ops: usize, asset_path: Option<String> }
 
 #[tauri::command]
-pub fn save_activeitem(path: String, edits: Vec<Edit>) -> Result<SaveResult, String> {
+pub fn save_activeitem(path: String, edits: Vec<Edit>, backup: Option<bool>) -> Result<SaveResult, String> {
   let file = PathBuf::from(&path);
   let raw = fs::read_to_string(&file).map_err(|e| format!("无法读取 ActiveItem：{e}"))?;
   let (text, changed) = rewrite(&raw, &edits)?;
-  if changed == 0 { return Ok(SaveResult { changed, backup: None }); }
-  // 第一次保存时留一份原始文件；之后不再覆盖它，随时可以还原到最初的样子。
+  if changed == 0 { return Ok(SaveResult { changed, backup: None, existing_backup: None }); }
+  // 备份是可选的（前端勾选后才传 backup=true）。已有 .bak 时不覆盖：它保存的是第一次勾选备份并写回之前的文件（之前未勾选时的写回已包含在内）。
   let mut backup_name = file.as_os_str().to_os_string(); backup_name.push(".bak");
-  let backup = PathBuf::from(backup_name);
-  let made_backup = if backup.exists() { None } else { fs::copy(&file, &backup).map_err(|e| format!("无法创建备份：{e}"))?; Some(backup.to_string_lossy().to_string()) };
+  let backup_path = PathBuf::from(backup_name);
+  let (made_backup, existing_backup) = if !backup.unwrap_or(false) { (None, None) }
+    else if backup_path.exists() { (None, Some(backup_path.to_string_lossy().to_string())) }
+    else { fs::copy(&file, &backup_path).map_err(|e| format!("无法创建备份：{e}"))?; (Some(backup_path.to_string_lossy().to_string()), None) };
   let mut temp_name = file.as_os_str().to_os_string(); temp_name.push(".saving");
   let temp = PathBuf::from(temp_name);
   fs::write(&temp, text).map_err(|e| format!("无法写入文件：{e}"))?;
   fs::rename(&temp, &file).map_err(|e| { let _ = fs::remove_file(&temp); format!("无法替换原文件：{e}") })?;
-  Ok(SaveResult { changed, backup: made_backup })
+  Ok(SaveResult { changed, backup: made_backup, existing_backup })
 }
 
 #[tauri::command]
@@ -511,5 +513,23 @@ mod tests {
     let packed = dir.join("game/assets/packed/items/x.activeitem");
     assert_eq!(asset_path(&packed, &dir.join("game")).as_deref(), Some("/items/x.activeitem"));
     let _ = fs::remove_dir_all(dir);
+  }
+
+  #[test]
+  fn backup_is_opt_in_and_never_overwritten() {
+    let dir = std::env::temp_dir().join(format!("pose-editor-backup-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir); fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("gun.activeitem"); let bak = dir.join("gun.activeitem.bak");
+    let path = file.to_string_lossy().to_string();
+    fs::write(&file, SAMPLE).unwrap();
+    let r = save_activeitem(path.clone(), vec![edit(json!(["baseOffset"]), Some(json!([1, 1])))], None).unwrap();
+    assert!(r.backup.is_none() && !bak.exists());
+    let r = save_activeitem(path.clone(), vec![edit(json!(["baseOffset"]), Some(json!([2, 2])))], Some(true)).unwrap();
+    assert!(r.backup.is_some() && bak.exists());
+    let first = fs::read_to_string(&bak).unwrap();
+    let r = save_activeitem(path, vec![edit(json!(["baseOffset"]), Some(json!([3, 3])))], Some(true)).unwrap();
+    assert!(r.backup.is_none() && r.existing_backup.is_some());
+    assert_eq!(fs::read_to_string(&bak).unwrap(), first);
+    let _ = fs::remove_dir_all(&dir);
   }
 }

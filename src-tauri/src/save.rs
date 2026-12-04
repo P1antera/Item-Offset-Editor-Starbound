@@ -172,6 +172,20 @@ fn nest(rest: &[Seg], value: Value) -> Result<Value, String> {
   })
 }
 
+/// pos 之后（跳过空白与注释）若紧跟逗号，返回逗号之后的位置。
+fn after_comma(text: &str, pos: usize) -> Option<usize> {
+  let mut spans = Spans { text: text.as_bytes(), pos }; spans.skip_trivia();
+  (text.as_bytes().get(spans.pos) == Some(&b',')).then_some(spans.pos + 1)
+}
+
+/// pos 到行尾只有可选的逗号、空白和 // 注释时，返回下一行开头的位置。
+fn line_tail(text: &str, pos: usize) -> Option<usize> {
+  let end = text[pos..].find('\n').map(|i| pos + i + 1).unwrap_or(text.len());
+  let rest = text[pos..end].trim();
+  let rest = rest.strip_prefix(',').unwrap_or(rest).trim_start();
+  (rest.is_empty() || rest.starts_with("//")).then_some(end)
+}
+
 fn splice(text: &mut String, start: usize, end: usize, with: &str) { text.replace_range(start..end, with); }
 
 /// 在原文上做一处修改，返回是否真的改了文本。
@@ -190,10 +204,19 @@ fn apply_text_edit(text: &mut String, edit: &Edit) -> Result<bool, String> {
     }
     (Lookup::Found(_, None), None) => Err("只能删除对象里的键".into()),
     (Lookup::Found(_, Some((Node::Object { start: obj_start, end: obj_end, members }, index))), None) => {
-      let (start, end) = if members.len() == 1 { (obj_start + 1, obj_end - 1) }
-        else if index + 1 < members.len() { (members[index].key_start, members[index + 1].key_start) }
-        else { (members[index - 1].value.end(), members[index].value.end()) };
+      if members.len() == 1 { splice(text, obj_start + 1, obj_end - 1, ""); return Ok(true); }
+      let member = &members[index]; let last = index + 1 == members.len();
+      // 只删这个键本身（独占一行时连同它的行尾注释和换行）；它前后那些说明别的字段的注释不动。
+      let own_line = if starts_line(text, member.key_start) { line_tail(text, member.value.end()) } else { None };
+      let (start, end) = match own_line {
+        Some(tail) => (line_start(text, member.key_start), tail),
+        None if !last => { let comma = after_comma(text, member.value.end()).ok_or("找不到分隔逗号")?; (member.key_start, comma + text[comma..].len() - text[comma..].trim_start_matches([' ', '\t']).len()) }
+        None => (members[index - 1].value.end(), member.value.end()),
+      };
+      // 删掉最后一个键时，前一个成员后面的逗号也要去掉（逗号可能隔着注释）。
+      let prev_comma = if last && own_line.is_some() { after_comma(text, members[index - 1].value.end()).map(|c| c - 1) } else { None };
       splice(text, start, end, "");
+      if let Some(comma) = prev_comma { splice(text, comma, comma + 1, ""); }
       Ok(true)
     }
     (Lookup::Found(..), None) => Err("只能删除对象里的键".into()),
@@ -401,6 +424,18 @@ mod tests {
     }
     let (text, _) = rewrite(SAMPLE, &[edit(json!(["primaryAbility", "stances", "fire", "armRotation"]), None)]).unwrap();
     assert!(text.contains("\"fire\" : {}"));
+  }
+
+  #[test]
+  fn removing_a_key_keeps_comments_about_its_neighbours() {
+    let raw = "{\n  \"a\" : 1, // about a\n  \"frontArmFrame\" : \"run.2\", // about frame\n  // explains b\n  \"b\" : 2\n}";
+    let (text, _) = rewrite(raw, &[edit(json!(["frontArmFrame"]), None)]).unwrap();
+    assert_eq!(text, "{\n  \"a\" : 1, // about a\n  // explains b\n  \"b\" : 2\n}");
+    let (text, _) = rewrite(raw, &[edit(json!(["b"]), None)]).unwrap();
+    assert_eq!(text, "{\n  \"a\" : 1, // about a\n  \"frontArmFrame\" : \"run.2\" // about frame\n  // explains b\n}");
+    let inline = "{ \"a\" : 1, /* keep */ \"b\" : 2, \"c\" : 3 }";
+    let (text, _) = rewrite(inline, &[edit(json!(["b"]), None)]).unwrap();
+    assert_eq!(text, "{ \"a\" : 1, /* keep */ \"c\" : 3 }");
   }
 
   #[test]

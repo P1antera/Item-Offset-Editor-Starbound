@@ -1,7 +1,7 @@
 const invoke=window.__TAURI__&&window.__TAURI__.core&&window.__TAURI__.core.invoke;
 const $=id=>document.getElementById(id),fields=["offsetX","offsetY","weaponRotation","armRotation","frontArmFrame","backArmFrame"],baseFields=["baseOffsetX","baseOffsetY"];
 let item,currentPath,facing=1,aim=0,assets={},generatedWeapon=null,itemPartOffset=[0,0],itemPartName="middle",itemPartOffsetSource="baseOffset",humanoidConfig={};
-let original=null,loadedPath="",stancePaths=[],initialPart={offset:[0,0],source:"animationCustom",name:"middle"},saveArmed=0,saveState={key:"saveHint",values:{},state:""};
+let original=null,loadedPath="",stancePaths=[],initialPart={offset:[0,0],source:"animationCustom",name:"middle"},saveArmed=0,saving=false,itemGeneration=0,loadAttempt=0,previewToken=0,saveState={key:"saveHint",values:{},state:""};
 const canvas=$("scene"),ctx=canvas.getContext("2d"),scene={width:760,height:620};
 // Starbound 贴图坐标为 8 px / 世界单位，因此 0.125 单位恰为 1 个游戏像素。
 // 预览将每个贴图像素放大 4 倍，所以 1 单位在画布上是 8 * 4 = 32 像素。
@@ -59,10 +59,51 @@ function refreshDirty(){const dirty=collectEdits().length>0;$("dirtyBadge").hidd
 function setSaveInfo(key,values={},state="",text=""){saveState={key,values,state,text};renderSaveInfo()}
 function renderSaveInfo(){const node=$("saveInfo");node.textContent=saveState.key?t(saveState.key,saveState.values):saveState.text;node.dataset.state=saveState.state}
 function isVanillaAsset(path){const norm=p=>p.replace(/\\/g,"/").replace(/\/+$/,"").toLowerCase(),packed=norm($("root").value)+"/assets/packed/";return norm(path).startsWith(packed)}
-async function saveItem(){const edits=collectEdits();if(!edits.length)return;if(isVanillaAsset(loadedPath)&&Date.now()-saveArmed>5000){saveArmed=Date.now();setSaveInfo("vanillaWarn",{},"warn");return}saveArmed=0;try{const result=await invoke("save_activeitem",{path:loadedPath,edits});original=clone(item);initialPart.offset=[...itemPartOffset];refreshDirty();setSaveInfo(result.backup?"savedBackup":"saved",{count:result.changed,backup:result.backup},"ok")}catch(e){setSaveInfo(null,{},"error",String(e))}}
-async function exportPatch(){const edits=collectEdits();if(!edits.length)return;try{const result=await invoke("export_patch",{path:loadedPath,root:$("root").value,edits});if(result)setSaveInfo(result.assetPath?"exported":"exportedNoPath",{count:result.ops,file:result.file,asset:result.assetPath},"ok")}catch(e){setSaveInfo(null,{},"error",String(e))}}
-async function preview(){if(!item)return;const data=await invoke("preview_assets",{root:$("root").value,activeitemPath:$("itemPath").value,species:$("species").value});humanoidConfig=data.humanoidConfig||{};itemPartOffset=Array.isArray(data.itemPartOffset)?data.itemPartOffset:[0,0];itemPartName=data.itemPartName||"middle";itemPartOffsetSource=data.itemPartOffsetSource||"animationCustom";initialPart={offset:[...itemPartOffset],source:itemPartOffsetSource,name:itemPartName};$("baseOffsetX").value=itemPartOffset[0]||0;$("baseOffsetY").value=itemPartOffset[1]||0;setBaseInfo();generatedWeapon=data.generatedWeapon?{parts:(data.generatedWeapon.parts||[]).map(layer),baseOffset:data.generatedWeapon.baseOffset||[0,0]}:null;assets={};Object.entries(data).forEach(([key,value])=>{if(!["generatedWeapon","itemPartOffset","itemPartName","itemPartOffsetSource","humanoidConfig"].includes(key))assets[key]=layer(value)});const all=[...Object.values(assets),...(generatedWeapon?generatedWeapon.parts:[])];await Promise.all(all.filter(v=>v&&v.image).map(v=>v.image.decode?v.image.decode().catch(()=>{}):Promise.resolve()));render()}
+// 保存时以发请求那一刻的快照作为新基线：请求途中继续输入的值仍算未保存；期间若已换成别的物品，旧回调直接作废。
+async function saveItem(){
+  const edits=collectEdits();if(!edits.length||saving)return;
+  if(isVanillaAsset(loadedPath)&&Date.now()-saveArmed>5000){saveArmed=Date.now();setSaveInfo("vanillaWarn",{},"warn");return}
+  saveArmed=0;saving=true;
+  const generation=itemGeneration,path=loadedPath,snapshot=clone(item),partSnapshot=[...itemPartOffset];
+  try{
+    const result=await invoke("save_activeitem",{path,edits});
+    if(generation!==itemGeneration)return;
+    original=snapshot;initialPart.offset=partSnapshot;refreshDirty();
+    setSaveInfo(result.backup?"savedBackup":"saved",{count:result.changed,backup:result.backup},"ok");
+  }catch(e){if(generation===itemGeneration)setSaveInfo(null,{},"error",String(e))}
+  finally{saving=false}
+}
+async function exportPatch(){
+  const edits=collectEdits();if(!edits.length)return;
+  const generation=itemGeneration;
+  try{
+    const result=await invoke("export_patch",{path:loadedPath,root:$("root").value,edits});
+    if(result&&generation===itemGeneration)setSaveInfo(result.assetPath?"exported":"exportedNoPath",{count:result.ops,file:result.file,asset:result.assetPath},"ok");
+  }catch(e){if(generation===itemGeneration)setSaveInfo(null,{},"error",String(e))}
+}
+function fetchPreview(path){return invoke("preview_assets",{root:$("root").value,activeitemPath:path,species:$("species").value})}
+// fresh=true 表示刚打开物品：用文件里的值重设基础偏移和保存基线；否则（换种族）只刷新角色贴图，保留正在编辑的值。
+async function applyPreview(data,fresh){
+  humanoidConfig=data.humanoidConfig||{};
+  if(fresh){itemPartOffset=Array.isArray(data.itemPartOffset)?data.itemPartOffset:[0,0];itemPartName=data.itemPartName||"middle";itemPartOffsetSource=data.itemPartOffsetSource||"animationCustom";initialPart={offset:[...itemPartOffset],source:itemPartOffsetSource,name:itemPartName};$("baseOffsetX").value=itemPartOffset[0]||0;$("baseOffsetY").value=itemPartOffset[1]||0;setBaseInfo()}
+  generatedWeapon=data.generatedWeapon?{parts:(data.generatedWeapon.parts||[]).map(layer),baseOffset:fresh?data.generatedWeapon.baseOffset||[0,0]:[...itemPartOffset]}:null;
+  assets={};Object.entries(data).forEach(([key,value])=>{if(!["generatedWeapon","itemPartOffset","itemPartName","itemPartOffsetSource","humanoidConfig"].includes(key))assets[key]=layer(value)});
+  const all=[...Object.values(assets),...(generatedWeapon?generatedWeapon.parts:[])];
+  await Promise.all(all.filter(v=>v&&v.image).map(v=>v.image.decode?v.image.decode().catch(()=>{}):Promise.resolve()));render();
+}
+async function changeSpecies(){if(!item)return;const generation=itemGeneration,token=++previewToken;try{const data=await fetchPreview(loadedPath);if(generation===itemGeneration&&token===previewToken)await applyPreview(data,false)}catch(e){status(String(e),true)}}
 function preferredStance(paths){return paths.find(path=>path==="primaryAbility.stances.idle")||paths.find(path=>path.split(".").pop()==="idle")||paths[0]}
-async function load(){try{loadedPath=$("itemPath").value;item=await invoke("load_activeitem",{path:loadedPath});original=clone(item);const paths=await invoke("find_stances",{value:item});stancePaths=paths;saveArmed=0;setSaveInfo("saveHint");const select=$("stance");select.innerHTML="";paths.forEach(p=>select.add(new Option(p,p)));currentPath=preferredStance(paths);select.value=currentPath||"";populate();await preview();refreshDirty();statusKey("loaded",{count:paths.length,kind:t(generatedWeapon?"randomTemplate":"fixedTemplate")})}catch(e){status(String(e),true)}}
-const ROOT_KEY="itemPoseEditor.starboundRoot",saveRoot=()=>{try{localStorage.setItem(ROOT_KEY,$("root").value.trim())}catch(_){ }};$("browseRoot").onclick=async()=>{const path=await invoke("choose_starbound_root");if(path){$("root").value=path;saveRoot();statusKey("rootSelected")}};$("root").addEventListener("change",saveRoot);$("browseItem").onclick=async()=>{const path=await invoke("choose_activeitem");if(path){$("itemPath").value=path;await load()}};$("stance").onchange=e=>{currentPath=e.target.value;populate()};$("saveItem").onclick=saveItem;$("exportPatch").onclick=exportPatch;$("flip").onclick=()=>{facing*=-1;render()};$("species").onchange=preview;$("showGuides").onchange=render;$("language").onchange=e=>{uiLanguage=e.target.value;try{localStorage.setItem("itemPoseEditor.language",uiLanguage)}catch(_){ }applyLanguage()};fields.forEach(id=>$(id).addEventListener("input",update));baseFields.forEach(id=>$(id).addEventListener("input",updateBase));canvas.addEventListener("pointermove",e=>{if(e.buttons!==1)return;const r=canvas.getBoundingClientRect(),rootX=r.width/2,rootY=r.height*.556,x=e.clientX-r.left-rootX,y=rootY-(e.clientY-r.top);aim=Math.atan2(y,x*facing);render()});if(window.ResizeObserver)new ResizeObserver(()=>render()).observe(canvas);else window.addEventListener("resize",render);
+// 新物品先在局部读取并准备好，全部成功后才一起切换路径、预览、保存基线；失败时界面和保存目标都保持旧物品。
+async function load(){
+  const path=$("itemPath").value,attempt=++loadAttempt;
+  try{
+    const nextItem=await invoke("load_activeitem",{path}),paths=await invoke("find_stances",{value:nextItem}),data=await fetchPreview(path);
+    if(attempt!==loadAttempt)return;
+    itemGeneration++;previewToken++;item=nextItem;original=clone(nextItem);loadedPath=path;stancePaths=paths;saveArmed=0;setSaveInfo("saveHint");
+    const select=$("stance");select.innerHTML="";paths.forEach(p=>select.add(new Option(p,p)));currentPath=preferredStance(paths);select.value=currentPath||"";
+    populate();await applyPreview(data,true);refreshDirty();
+    statusKey("loaded",{count:paths.length,kind:t(generatedWeapon?"randomTemplate":"fixedTemplate")});
+  }catch(e){if(attempt!==loadAttempt)return;$("itemPath").value=loadedPath;status(String(e),true)}
+}
+const ROOT_KEY="itemPoseEditor.starboundRoot",saveRoot=()=>{try{localStorage.setItem(ROOT_KEY,$("root").value.trim())}catch(_){ }};$("browseRoot").onclick=async()=>{const path=await invoke("choose_starbound_root");if(path){$("root").value=path;saveRoot();statusKey("rootSelected")}};$("root").addEventListener("change",saveRoot);$("browseItem").onclick=async()=>{const path=await invoke("choose_activeitem");if(path){$("itemPath").value=path;await load()}};$("stance").onchange=e=>{currentPath=e.target.value;populate()};$("saveItem").onclick=saveItem;$("exportPatch").onclick=exportPatch;$("flip").onclick=()=>{facing*=-1;render()};$("species").onchange=changeSpecies;$("showGuides").onchange=render;$("language").onchange=e=>{uiLanguage=e.target.value;try{localStorage.setItem("itemPoseEditor.language",uiLanguage)}catch(_){ }applyLanguage()};fields.forEach(id=>$(id).addEventListener("input",update));baseFields.forEach(id=>$(id).addEventListener("input",updateBase));canvas.addEventListener("pointermove",e=>{if(e.buttons!==1)return;const r=canvas.getBoundingClientRect(),rootX=r.width/2,rootY=r.height*.556,x=e.clientX-r.left-rootX,y=rootY-(e.clientY-r.top);aim=Math.atan2(y,x*facing);render()});if(window.ResizeObserver)new ResizeObserver(()=>render()).observe(canvas);else window.addEventListener("resize",render);
 (async()=>{applyLanguage();try{let saved="";try{saved=localStorage.getItem(ROOT_KEY)||""}catch(_){ }$("root").value=saved||await invoke("default_root");statusKey("selectItem")}catch(e){status(String(e),true)}})();

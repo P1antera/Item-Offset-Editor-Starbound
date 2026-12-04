@@ -1,6 +1,8 @@
 use serde_json::{json, Map, Value};
 use std::{fs, path::{Path, PathBuf}};
 
+mod save;
+
 fn err(message: impl Into<String>) -> String { message.into() }
 // Starbound 的 JSON 文件允许 // 与 /* ... */ 注释，也接受字符串内的原始换行；serde_json 不允许。
 // 字符串中的网址、转义引号和 "//" 保持原样，原始换行会规范化成 JSON 的 \n 转义。
@@ -168,7 +170,7 @@ fn preview_assets(root: String, activeitem_path: String, species: String) -> Map
   result
 }
 
-fn main() { tauri::Builder::default().invoke_handler(tauri::generate_handler![default_root,choose_starbound_root,choose_activeitem,inspect_drop_path,load_activeitem,find_stances,preview_assets]).run(tauri::generate_context!()).expect("error while running application"); }
+fn main() { tauri::Builder::default().invoke_handler(tauri::generate_handler![default_root,choose_starbound_root,choose_activeitem,inspect_drop_path,load_activeitem,find_stances,preview_assets,save::save_activeitem,save::export_patch]).run(tauri::generate_context!()).expect("error while running application"); }
 
 #[cfg(test)]
 mod tests {

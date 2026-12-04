@@ -130,7 +130,7 @@
         <p id="confirmVanilla" class="vanilla" hidden data-i18n="confirmVanilla"></p>
         <p id="confirmCount" class="count"></p>
         <ul id="confirmList" class="changes"></ul>
-        <label class="backup-option"><input id="confirmBackup" type="checkbox" /><span data-i18n="confirmBackup">同时生成 .bak 备份（保留改动前的原文件）</span></label>
+        <label class="backup-option"><input id="confirmBackup" type="checkbox" /><span data-i18n="confirmBackup">同时生成 .bak 备份（保留本次写回前的文件；已有 .bak 时不覆盖）</span></label>
         <div class="dialog-actions">
           <button id="confirmCancel" type="submit" value="cancel" data-i18n="confirmCancel">取消</button>
           <button id="confirmOk" type="submit" value="ok" class="primary" data-i18n="confirmOk">确认写回</button>

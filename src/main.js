@@ -17,8 +17,8 @@ Object.assign(messages["zh-CN"],{dropHint:"也可以把 .activeitem 文件拖进
 Object.assign(messages.en,{dropHint:"You can also drag an .activeitem file into the window",dropTitle:"Drop to import",dropDetail:".activeitem file → load the item; Starbound root (with assets/packed) → use as root",dropInvalid:"Only .activeitem files or the Starbound root can be dropped",dropNotRoot:"No assets/packed in that folder, so it isn't a Starbound root; kept the previous path",dropRejected:"Nothing to import: drop an .activeitem file or the Starbound root folder"});
 Object.assign(messages["zh-CN"],{avian:"鸟人（Avian）",apex:"猿人（Apex）",floran:"叶族（Floran）",glitch:"机器人（Glitch）",hylotl:"鱼人（Hylotl）"});
 Object.assign(messages.en,{avian:"Avian",apex:"Apex",floran:"Floran",glitch:"Glitch",hylotl:"Hylotl"});
-Object.assign(messages["zh-CN"],{undo:"撤销",redo:"重做",undoTitle:"撤销（Ctrl+Z）",redoTitle:"重做（Ctrl+Y / Ctrl+Shift+Z）",undone:"已撤销一步 · {stance}",redone:"已重做一步 · {stance}",noValue:"（无）",itemWide:"物品贴图（整件物品）",confirmTitle:"确认写回原文件？",confirmCount:"将改写以下 {count} 处数值：",confirmVanilla:"注意：这是游戏原版资源文件。直接改写会影响所有存档，游戏更新时也可能被覆盖，更推荐导出 Patch。",confirmOk:"确认写回",confirmCancel:"取消",saveCancelled:"已取消写回，文件没有改动。",confirmBackup:"同时生成 .bak 备份（保留改动前的原文件）",savedBackupKept:"已写回 {count} 处改动。已有备份 {backup}，保留了最早的那份，没有覆盖。"});
-Object.assign(messages.en,{undo:"Undo",redo:"Redo",undoTitle:"Undo (Ctrl+Z)",redoTitle:"Redo (Ctrl+Y / Ctrl+Shift+Z)",undone:"Undid one step · {stance}",redone:"Redid one step · {stance}",noValue:"(none)",itemWide:"Item sprite (whole item)",confirmTitle:"Write changes to the original file?",confirmCount:"These {count} value(s) will be rewritten:",confirmVanilla:"Heads up: this is a vanilla asset file. Editing it affects every save and a game update may overwrite it, so exporting a patch is recommended.",confirmOk:"Save to file",confirmCancel:"Cancel",saveCancelled:"Save cancelled. The file was not changed.",confirmBackup:"Also make a .bak backup (keeps the file as it was before saving)",savedBackupKept:"Saved {count} change(s). A backup already exists at {backup}; kept that original and did not overwrite it."});
+Object.assign(messages["zh-CN"],{undo:"撤销",redo:"重做",undoTitle:"撤销（Ctrl+Z）",redoTitle:"重做（Ctrl+Y / Ctrl+Shift+Z）",undone:"已撤销一步 · {stance}",redone:"已重做一步 · {stance}",noValue:"（无）",itemWide:"物品贴图（整件物品）",confirmTitle:"确认写回原文件？",confirmCount:"将改写以下 {count} 处数值：",confirmVanilla:"注意：这是游戏原版资源文件。直接改写会影响所有存档，游戏更新时也可能被覆盖，更推荐导出 Patch。",confirmOk:"确认写回",confirmCancel:"取消",saveCancelled:"已取消写回，文件没有改动。",confirmBackup:"同时生成 .bak 备份（保留本次写回前的文件；已有 .bak 时不覆盖）",saveItemChanged:"确认期间已切换到别的物品，这次写回已取消，没有改动任何文件。",savedBackupKept:"已写回 {count} 处改动。已有备份 {backup}，保留了最早的那份，没有覆盖。"});
+Object.assign(messages.en,{undo:"Undo",redo:"Redo",undoTitle:"Undo (Ctrl+Z)",redoTitle:"Redo (Ctrl+Y / Ctrl+Shift+Z)",undone:"Undid one step · {stance}",redone:"Redid one step · {stance}",noValue:"(none)",itemWide:"Item sprite (whole item)",confirmTitle:"Write changes to the original file?",confirmCount:"These {count} value(s) will be rewritten:",confirmVanilla:"Heads up: this is a vanilla asset file. Editing it affects every save and a game update may overwrite it, so exporting a patch is recommended.",confirmOk:"Save to file",confirmCancel:"Cancel",saveCancelled:"Save cancelled. The file was not changed.",confirmBackup:"Also make a .bak backup (the file as it is before this save; an existing .bak is kept)",saveItemChanged:"Another item was loaded while confirming, so this save was cancelled and no file was changed.",savedBackupKept:"Saved {count} change(s). A backup already exists at {backup}; kept that original and did not overwrite it."});
 let uiLanguage=(()=>{try{return localStorage.getItem("itemPoseEditor.language")==="en"?"en":"zh-CN"}catch(_){return"zh-CN"}})(),statusState={key:"statusInit",values:{},error:false};
 function t(key,values={}){return(messages[uiLanguage][key]||messages["zh-CN"][key]||key).replace(/\{(\w+)\}/g,(_,name)=>String(values[name]===undefined?"":values[name]))}
 function setBaseInfo(){ $("baseInfo").textContent=t("baseInfo",{source:itemPartOffsetSource==="baseOffset"?"baseOffset":"animationCustom",value:itemPartOffset.join(", ")}) }
@@ -68,10 +68,12 @@ async function saveItem(){
   History.close();
   const edits=collectEdits();if(!edits.length||saving)return;
   // 写回前先弹窗逐项列出“旧值 → 新值”，确认后才真正改文件；原版资源额外给出警告。
-  saving=true;
-  let confirmed=false;try{confirmed=await confirmSave(edits,isVanillaAsset(loadedPath))}finally{if(!confirmed)saving=false}
-  if(!confirmed){setSaveInfo("saveCancelled");return}
+  // 路径、物品代次、改动和保存基线都在弹窗前一次取好：写入的必须正是弹窗里展示的那个文件和那些值。
   const generation=itemGeneration,path=loadedPath,snapshot=clone(item),partSnapshot=[...itemPartOffset];
+  saving=true;
+  let confirmed=false;try{confirmed=await confirmSave(edits,path,isVanillaAsset(path))}finally{if(!confirmed)saving=false}
+  if(generation!==itemGeneration||path!==loadedPath){saving=false;setSaveInfo("saveItemChanged",{},"warn");return}
+  if(!confirmed){setSaveInfo("saveCancelled");return}
   try{
     const result=await invoke("save_activeitem",{path,edits,backup:$("confirmBackup").checked});
     if(generation!==itemGeneration)return;
@@ -100,7 +102,7 @@ function preferredStance(paths){return paths.find(path=>path==="primaryAbility.s
 async function load(path=$("itemPath").value){path=String(path||"").trim();if(!path)return;const token=++loadSeq;let species=$("species").value,root=$("root").value;previewSeq++;try{const nextItem=await invoke("load_activeitem",{path}),paths=await invoke("find_stances",{value:nextItem});let result=await fetchPreview(root,path,species);if(token!==loadSeq)return;
   // 加载途中换了根目录或种族：先按当前设置重新取资源，再按首次加载提交，基础偏移和保存基线都以最新结果为准。
   while(root!==$("root").value||species!==$("species").value){root=$("root").value;species=$("species").value;result=await fetchPreview(root,path,species);if(token!==loadSeq)return}
-  itemGeneration++;previewSeq++;item=nextItem;original=clone(nextItem);stancePaths=paths;setSaveInfo("saveHint");loadedPath=lastLoadedPath=path;$("itemPath").value=path;const select=$("stance");select.innerHTML="";paths.forEach(p=>select.add(new Option(p,p)));currentPath=preferredStance(paths);select.value=currentPath||"";applyPreview(result,true);populate();refreshDirty();History.reset();statusKey("loaded",{count:paths.length,kind:t(generatedWeapon?"randomTemplate":"fixedTemplate")});rememberItem(path)}catch(e){if(token===loadSeq)status(String(e),true)}}
+  itemGeneration++;previewSeq++;if($("saveConfirm").open)$("saveConfirm").close("");item=nextItem;original=clone(nextItem);stancePaths=paths;setSaveInfo("saveHint");loadedPath=lastLoadedPath=path;$("itemPath").value=path;const select=$("stance");select.innerHTML="";paths.forEach(p=>select.add(new Option(p,p)));currentPath=preferredStance(paths);select.value=currentPath||"";applyPreview(result,true);populate();refreshDirty();History.reset();statusKey("loaded",{count:paths.length,kind:t(generatedWeapon?"randomTemplate":"fixedTemplate")});rememberItem(path)}catch(e){if(token===loadSeq)status(String(e),true)}}
 const ROOT_KEY="itemPoseEditor.starboundRoot",saveRoot=()=>{try{localStorage.setItem(ROOT_KEY,$("root").value.trim())}catch(_){ }};$("browseRoot").onclick=async()=>{const path=await invoke("choose_starbound_root");if(path){$("root").value=path;saveRoot();statusKey("rootSelected")}};$("root").addEventListener("change",saveRoot);$("browseItem").onclick=async()=>{const path=await invoke("choose_activeitem");if(path)await load(path)};$("stance").onchange=e=>{History.close();currentPath=e.target.value;populate()};$("saveItem").onclick=saveItem;$("exportPatch").onclick=exportPatch;$("flip").onclick=()=>{facing*=-1;render()};$("species").onchange=preview;$("showGuides").onchange=render;$("language").onchange=e=>{uiLanguage=e.target.value;try{localStorage.setItem("itemPoseEditor.language",uiLanguage)}catch(_){ }applyLanguage()};fields.forEach(id=>$(id).addEventListener("input",update));baseFields.forEach(id=>$(id).addEventListener("input",updateBase));canvas.addEventListener("pointermove",e=>{if(e.buttons!==1)return;const r=canvas.getBoundingClientRect(),rootX=r.width/2,rootY=r.height*.556,x=e.clientX-r.left-rootX,y=rootY-(e.clientY-r.top);aim=Math.atan2(y,x*facing);render()});if(window.ResizeObserver)new ResizeObserver(()=>render()).observe(canvas);else window.addEventListener("resize",render);
 // 最近打开的 ActiveItem：存在 localStorage，作为路径输入框的下拉建议。
 const RECENT_KEY="itemPoseEditor.recentItems",RECENT_MAX=8;
@@ -170,9 +172,9 @@ function describeEdit(edit){
   const before=valueAt(original,edit.path);
   return{where:edit.path.slice(0,-1).join("."),field,before:before===undefined?STANCE_DEFAULTS[field]:before,after:edit.value};
 }
-function confirmSave(edits,vanilla){
+function confirmSave(edits,path,vanilla){
   const dialog=$("saveConfirm"),list=$("confirmList");
-  $("confirmFile").textContent=loadedPath;
+  $("confirmFile").textContent=path;
   $("confirmVanilla").hidden=!vanilla;
   $("confirmCount").textContent=t("confirmCount",{count:edits.length});
   list.innerHTML="";

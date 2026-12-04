@@ -367,7 +367,7 @@ pub fn save_activeitem(path: String, edits: Vec<Edit>, backup: Option<bool>) -> 
   let raw = fs::read_to_string(&file).map_err(|e| format!("无法读取 ActiveItem：{e}"))?;
   let (text, changed) = rewrite(&raw, &edits)?;
   if changed == 0 { return Ok(SaveResult { changed, backup: None, existing_backup: None }); }
-  // 备份是可选的（前端勾选后才传 backup=true）。已有 .bak 时不覆盖，保留的始终是最早的原始文件。
+  // 备份是可选的（前端勾选后才传 backup=true）。已有 .bak 时不覆盖：它保存的是第一次勾选备份并写回之前的文件（之前未勾选时的写回已包含在内）。
   let mut backup_name = file.as_os_str().to_os_string(); backup_name.push(".bak");
   let backup_path = PathBuf::from(backup_name);
   let (made_backup, existing_backup) = if !backup.unwrap_or(false) { (None, None) }

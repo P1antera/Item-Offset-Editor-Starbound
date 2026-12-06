@@ -11,6 +11,6 @@
     "test": "node --test tests/frames.test.js"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.0.0"
+    "@tauri-apps/cli": "2.11.4"
   }
 }

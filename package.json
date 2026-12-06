@@ -7,7 +7,8 @@
     "dev": "cargo tauri dev --manifest-path src-tauri/Cargo.toml",
     "build": "cargo tauri build --manifest-path src-tauri/Cargo.toml",
     "tauri": "tauri",
-    "installer": "tauri build"
+    "installer": "tauri build",
+    "test": "node --test tests/frames.test.js"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0"

@@ -148,17 +148,20 @@ fn split_image_ref(reference: &str) -> (String, Option<String>) {
   }
 }
 
-/// 部件的静态图片：优先 properties.image，否则取各 partState 默认状态（stateTypes.*.default）里的图片。
+/// 部件的静态图片：默认状态（stateTypes.*.default）里的 properties.image 会覆盖部件本身的 properties.image，
+/// 和游戏里状态属性叠在部件属性上的规则一致；默认状态都没写图片时才用部件本身的。
 fn part_image_template(animation: &Value, part: &str) -> Option<String> {
   let definition=animation.pointer(&format!("/animatedParts/parts/{part}"))?;
-  if let Some(image)=definition.pointer("/properties/image").and_then(Value::as_str).filter(|s|!s.is_empty()) { return Some(image.to_string()); }
-  for (state_type,states) in definition.get("partStates").and_then(Value::as_object)? {
-    let default=animation.pointer(&format!("/animatedParts/stateTypes/{state_type}/default")).and_then(Value::as_str);
-    let states=states.as_object()?;
-    let chosen=default.and_then(|name|states.get(name)).or_else(||states.values().next());
-    if let Some(image)=chosen.and_then(|s|s.pointer("/properties/image")).and_then(Value::as_str).filter(|s|!s.is_empty()) { return Some(image.to_string()); }
+  let nonempty=|value: Option<&Value>| value.and_then(Value::as_str).filter(|s|!s.is_empty()).map(str::to_string);
+  if let Some(part_states)=definition.get("partStates").and_then(Value::as_object) {
+    for (state_type,states) in part_states {
+      let Some(states)=states.as_object() else { continue };
+      let default=animation.pointer(&format!("/animatedParts/stateTypes/{state_type}/default")).and_then(Value::as_str);
+      let chosen=default.and_then(|name|states.get(name)).or_else(||states.values().next());
+      if let Some(image)=nonempty(chosen.and_then(|s|s.pointer("/properties/image"))) { return Some(image); }
+    }
   }
-  None
+  nonempty(definition.pointer("/properties/image"))
 }
 
 fn resolve_fixed_item(root: &Path, active: &Path, active_json: &Value) -> Option<FixedItem> {
@@ -344,6 +347,20 @@ mod tests {
     assert_eq!(fixed.frames,Some(dir.join("items/w/br1.frames")));
     assert_eq!(fixed.offset,serde_json::json!([0.125,0]));
     assert_eq!(fixed.source,"animationCustom");
+  }
+
+  #[test]
+  fn default_state_image_overrides_the_part_image() {
+    let dir=fixture("state-over-part",&[
+      ("items/w/r.activeitem",r#"{"animation":"r.animation"}"#),
+      ("items/w/r.animation",r#"{"animatedParts":{"stateTypes":{"firing":{"default":"off"}},"parts":{"gun":{"properties":{"image":"rifle.png"},"partStates":{"firing":{"off":{"properties":{"image":"rifle.png:default.4"}},"fire":{"properties":{"image":"rifle.png:fire.1"}}}}}}}}"#),
+      ("items/w/rifle.png","png"),
+    ]);
+    let item=dir.join("items/w/r.activeitem");
+    let json=parse_jsonc(&fs::read_to_string(&item).unwrap()).unwrap();
+    let fixed=super::resolve_fixed_item(&dir,&item,&json).expect("fixed item");
+    assert_eq!(fixed.image,dir.join("items/w/rifle.png"));
+    assert_eq!(fixed.frame.as_deref(),Some("default.4"));
   }
 
   #[test]

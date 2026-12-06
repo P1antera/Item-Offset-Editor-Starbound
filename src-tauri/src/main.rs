@@ -124,6 +124,93 @@ fn image_path(root: &Path, active: &Path, name: &str) -> PathBuf {
 fn base_offset(value: &Value) -> Value {
   value.get("baseOffset").cloned().unwrap_or_else(||json!([0.0, 0.0]))
 }
+/// 固定武器的贴图、帧和偏移的解析结果。
+struct FixedItem { image: PathBuf, frames: Option<PathBuf>, frame: Option<String>, part: String, offset: Value, source: &'static str, animation_file: Option<String> }
+
+/// animationCustom 按 Starbound 的 jsonMerge 规则合并到 .animation 上：对象递归合并，其余值直接覆盖。
+fn merge_json(base: &mut Value, over: &Value) {
+  match (base, over) {
+    (Value::Object(base), Value::Object(over)) => { for (key,value) in over { merge_json(base.entry(key.clone()).or_insert(Value::Null),value); } }
+    (base, over) => { *base=over.clone(); }
+  }
+}
+
+/// 把 `path.png:frame?directives` 拆成图片路径和帧名。帧名里还带没法解析的标签（如 `<frame>`）时丢弃，交给前端回退。
+fn split_image_ref(reference: &str) -> (String, Option<String>) {
+  let clean=reference.split('?').next().unwrap_or(reference);
+  let file_start=clean.rfind('/').map(|i|i+1).unwrap_or(0);
+  match clean[file_start..].find(':') {
+    Some(colon) => {
+      let (path,frame)=(&clean[..file_start+colon],&clean[file_start+colon+1..]);
+      (path.to_string(),Some(frame.to_string()).filter(|f|!f.is_empty() && !f.contains('<')))
+    }
+    None => (clean.to_string(),None),
+  }
+}
+
+/// 部件的静态图片：优先 properties.image，否则取各 partState 默认状态（stateTypes.*.default）里的图片。
+fn part_image_template(animation: &Value, part: &str) -> Option<String> {
+  let definition=animation.pointer(&format!("/animatedParts/parts/{part}"))?;
+  if let Some(image)=definition.pointer("/properties/image").and_then(Value::as_str).filter(|s|!s.is_empty()) { return Some(image.to_string()); }
+  for (state_type,states) in definition.get("partStates").and_then(Value::as_object)? {
+    let default=animation.pointer(&format!("/animatedParts/stateTypes/{state_type}/default")).and_then(Value::as_str);
+    let states=states.as_object()?;
+    let chosen=default.and_then(|name|states.get(name)).or_else(||states.values().next());
+    if let Some(image)=chosen.and_then(|s|s.pointer("/properties/image")).and_then(Value::as_str).filter(|s|!s.is_empty()) { return Some(image.to_string()); }
+  }
+  None
+}
+
+fn resolve_fixed_item(root: &Path, active: &Path, active_json: &Value) -> Option<FixedItem> {
+  let item_dir=active.parent().unwrap_or(Path::new("."));
+  let configured=active_json.get("animationParts").and_then(Value::as_object);
+  let direct=|part: &str| configured.and_then(|p|p.get(part)).and_then(Value::as_str).filter(|v|!v.is_empty()).map(str::to_string);
+  let animation_path=active_json.get("animation").and_then(Value::as_str).map(|name|image_path(root,active,name));
+  let mut animation=animation_path.as_deref().and_then(read_frames).unwrap_or(Value::Null);
+  let custom=active_json.get("animationCustom").cloned().unwrap_or(Value::Null);
+  if !custom.is_null() { if animation.is_null() { animation=json!({}); } merge_json(&mut animation,&custom); }
+  let animation_parts: Vec<String>=animation.pointer("/animatedParts/parts").and_then(Value::as_object).map(|p|p.keys().cloned().collect()).unwrap_or_default();
+
+  // 部件顺序：先 animationParts 里有图的常见部件名，再 animationParts 其余部件；
+  // 随机模板（builderConfig）的贴图交给下面的拼接逻辑，这里不从 .animation 里猜。
+  let fixed_names=["gun","weapon","bow","boomerang","blade","middle","body","handle"];
+  let mut order: Vec<String>=fixed_names.iter().filter(|n|direct(n).is_some()).map(|n|n.to_string()).collect();
+  if let Some(parts)=configured { for (key,value) in parts { if value.as_str().map(|s|!s.is_empty()).unwrap_or(false) && !order.contains(key) { order.push(key.clone()); } } }
+  if active_json.get("builderConfig").is_none() {
+    for name in fixed_names.iter().map(|n|n.to_string()).chain(animation_parts.iter().cloned()) {
+      if animation_parts.contains(&name) && !order.contains(&name) { order.push(name); }
+    }
+  }
+
+  let found=order.iter().find_map(|part| {
+    let partimage=direct(part);
+    // .animation 里的模板：替换 <partImage> 后按物品目录解析（animationParts 的相对路径属于物品），否则按 .animation 所在目录解析。
+    if let Some(template)=part_image_template(&animation,part) {
+      let uses_tag=template.contains("<partImage>");
+      if !uses_tag || partimage.is_some() {
+        let reference=template.replace("<partImage>",partimage.as_deref().unwrap_or(""));
+        let (path,frame)=split_image_ref(&reference);
+        let anchor=if uses_tag { active } else { animation_path.as_deref().unwrap_or(active) };
+        if !path.contains('<') { let image=image_path(root,anchor,&path); if image.is_file() { return Some((part.clone(),image,frame)); } }
+      }
+    }
+    let (path,frame)=split_image_ref(&partimage?);
+    let image=image_path(root,active,&path);
+    image.is_file().then(||(part.clone(),image,frame))
+  });
+  let (part,image,frame)=found.or_else(|| first_existing(vec![item_dir.join("body.png"),item_dir.join("gun.png")]).map(|p|("gun".to_string(),p,None)))?;
+
+  let image_dir=image.parent().unwrap_or(item_dir);
+  let frames=frames_for_image(&image,&image_dir.join("default.frames")).or_else(||frames_for_image(&image,&item_dir.join("default.frames")));
+  let offset_pointer=format!("/animatedParts/parts/{part}/properties/offset");
+  let is_unrand=active_json.get("builder").and_then(Value::as_str).map(|b|b.ends_with("buildunrandweapon.lua")).unwrap_or(false);
+  let (offset,source)=if part=="middle" && is_unrand { (base_offset(active_json),"baseOffset") }
+    else if let Some(value)=custom.pointer(&offset_pointer) { (value.clone(),"animationCustom") }
+    else if let Some(value)=animation.pointer(&offset_pointer) { (value.clone(),"animation") }
+    else { (json!([0.0,0.0]),"none") };
+  let animation_file=animation_path.filter(|p|p.is_file()).and_then(|p|p.file_name().map(|n|n.to_string_lossy().to_string()));
+  Some(FixedItem { image, frames, frame, part, offset, source, animation_file })
+}
 #[tauri::command]
 fn preview_assets(root: String, activeitem_path: String, species: String) -> Map<String, Value> {
   let active=PathBuf::from(&activeitem_path); let root=PathBuf::from(root); let humanoid=root.join("assets/packed/humanoid").join(&species); let generic=root.join("assets/packed/humanoid");
@@ -131,25 +218,14 @@ fn preview_assets(root: String, activeitem_path: String, species: String) -> Map
   if let Some(layer)=sprite_layer(&humanoid.join("hair/male1.png"),Some(&humanoid.join("hair/default.frames"))){result.insert("hair".into(),layer);}
   if let Some(layer)=sprite_layer(&humanoid.join("emote.png"),Some(&generic.join("emote.frames"))){result.insert("face".into(),layer);}
   let active_json=fs::read_to_string(&active).ok().and_then(|raw|parse_jsonc(&raw).ok()).unwrap_or(Value::Null);
-  // 固定武器：animationParts 中的相对 PNG 路径。优先 gun / weapon / blade，随后取首个有效部件。
-  let fixed_names=["gun","weapon","bow","boomerang","blade","middle","body","handle"];
-  let configured=active_json.get("animationParts").and_then(Value::as_object);
-  let direct_part=fixed_names.iter().find_map(|key|configured.and_then(|p|p.get(*key)).and_then(Value::as_str).filter(|v|!v.is_empty()).map(|name|((*key).to_string(),name.to_string())) )
-    .or_else(||configured.and_then(|p|p.iter().find_map(|(key,v)|v.as_str().filter(|s|!s.is_empty()).map(|name|(key.clone(),name.to_string())))));
-  let item=direct_part.as_ref().map(|(_,name)|image_path(&root,&active,name)).filter(|path|path.is_file()).or_else(||first_existing(vec![active.parent().unwrap_or(Path::new(".")).join("body.png"),active.parent().unwrap_or(Path::new(".")).join("gun.png")]));
-  if let Some(path)=item {
-    let default_frames=active.parent().unwrap_or(Path::new(".")).join("default.frames");
-    let item_frames=frames_for_image(&path,&default_frames);
-    if let Some(layer)=sprite_layer(&path,item_frames.as_deref()){result.insert("item".into(),layer);}
-    let part_name=direct_part.as_ref().map(|(key,_)|key.as_str()).unwrap_or("gun");
-    let animation=active_json.get("animation").and_then(Value::as_str).and_then(|name|read_frames(&image_path(&root,&active,name))).unwrap_or(Value::Null);
-    let animation_offset=animation.pointer(&format!("/animatedParts/parts/{part_name}/properties/offset")).cloned();
-    let custom_offset=active_json.pointer(&format!("/animationCustom/animatedParts/parts/{part_name}/properties/offset")).cloned();
-    let built_offset=if part_name=="middle" && active_json.get("builder").and_then(Value::as_str).map(|b|b.ends_with("buildunrandweapon.lua")).unwrap_or(false) { Some(base_offset(&active_json)) } else { None };
-    let (offset,source)=if let Some(value)=built_offset { (value,"baseOffset") } else if let Some(value)=custom_offset { (value,"animationCustom") } else if let Some(value)=animation_offset { (value,"animation") } else { (json!([0.0,0.0]),"animationCustom") };
-    result.insert("itemPartOffset".into(),offset);
-    result.insert("itemPartName".into(),Value::String(part_name.to_string()));
-    result.insert("itemPartOffsetSource".into(),Value::String(source.to_string()));
+  // 固定武器：先看 animationParts / animation 文件里各部件的图片，再回退到同目录的 body.png / gun.png。
+  if let Some(fixed)=resolve_fixed_item(&root,&active,&active_json) {
+    if let Some(layer)=sprite_layer(&fixed.image,fixed.frames.as_deref()){result.insert("item".into(),layer);}
+    if let Some(frame)=fixed.frame { result.insert("itemFrame".into(),Value::String(frame)); }
+    result.insert("itemPartOffset".into(),fixed.offset);
+    result.insert("itemPartName".into(),Value::String(fixed.part));
+    result.insert("itemPartOffsetSource".into(),Value::String(fixed.source.into()));
+    if let Some(file)=fixed.animation_file { result.insert("itemAnimationFile".into(),Value::String(file)); }
   }
 
   // 随机武器：复刻 buildweapon.lua 的 gunParts 顺序，将 butt / middle / barrel 等变体拼接成一支枪。
@@ -217,5 +293,66 @@ mod tests {
     let image=root.join("OpenStarbound/mods/at_ext/items/active/weapons/at_ext_rf6/at_ext_rf6.png");
     let frames=super::frames_for_image(&image,&image.with_file_name("default.frames"));
     assert_eq!(frames,Some(image.with_extension("frames")));
+  }
+
+  fn fixture(name: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
+    let dir=std::env::temp_dir().join(format!("sbpose-{name}-{}",std::process::id()));
+    let _=fs::remove_dir_all(&dir);
+    for (path,content) in files { let file=dir.join(path); fs::create_dir_all(file.parent().unwrap()).unwrap(); fs::write(file,content).unwrap(); }
+    dir
+  }
+
+  #[test]
+  fn splits_frame_suffix_from_image_references() {
+    use super::split_image_ref;
+    assert_eq!(split_image_ref("rifle.png:default.4?replace=abc"),("rifle.png".into(),Some("default.4".into())));
+    assert_eq!(split_image_ref("/items/a/rifle.png"),("/items/a/rifle.png".into(),None));
+    assert_eq!(split_image_ref("rifle.png:<frame>"),("rifle.png".into(),None));
+  }
+
+  #[test]
+  fn loads_an_image_defined_only_in_the_sibling_animation() {
+    let dir=fixture("anim-only",&[
+      ("items/w/rifle.activeitem",r#"{"animation":"rifle.animation"}"#),
+      ("items/w/rifle.animation",r#"{"animatedParts":{"stateTypes":{},"parts":{"gun":{"properties":{"image":"rifle.png","offset":[0.5,0.25]}}}}}"#),
+      ("items/w/rifle.png","png"),
+    ]);
+    let item=dir.join("items/w/rifle.activeitem");
+    let json=parse_jsonc(&fs::read_to_string(&item).unwrap()).unwrap();
+    let fixed=super::resolve_fixed_item(&dir,&item,&json).expect("image from animation");
+    assert_eq!(fixed.image,dir.join("items/w/rifle.png"));
+    assert_eq!(fixed.part,"gun");
+    assert_eq!(fixed.offset,serde_json::json!([0.5,0.25]));
+    assert_eq!(fixed.source,"animation");
+    assert_eq!(fixed.animation_file.as_deref(),Some("rifle.animation"));
+  }
+
+  #[test]
+  fn applies_animation_custom_frame_selector_and_offset() {
+    let dir=fixture("custom-frame",&[
+      ("items/shared/gun.animation",r#"{"animatedParts":{"stateTypes":{"firing":{"default":"off"}},"parts":{"gun":{"properties":{"offset":[1,1]},"partStates":{"firing":{"off":{"properties":{"image":"<partImage>"}}}}}}}}"#),
+      ("items/w/br1.activeitem",r#"{"animation":"/items/shared/gun.animation","animationParts":{"gun":"br1.png"},
+        "animationCustom":{"animatedParts":{"parts":{"gun":{"properties":{"offset":[0.125,0]},"partStates":{"firing":{"off":{"properties":{"image":"<partImage>:default.4"}}}}}}}}}"#),
+      ("items/w/br1.png","png"),
+      ("items/w/br1.frames","{}"),
+    ]);
+    let item=dir.join("items/w/br1.activeitem");
+    let json=parse_jsonc(&fs::read_to_string(&item).unwrap()).unwrap();
+    let fixed=super::resolve_fixed_item(&dir,&item,&json).expect("fixed item");
+    assert_eq!(fixed.image,dir.join("items/w/br1.png"));
+    assert_eq!(fixed.frame.as_deref(),Some("default.4"));
+    assert_eq!(fixed.frames,Some(dir.join("items/w/br1.frames")));
+    assert_eq!(fixed.offset,serde_json::json!([0.125,0]));
+    assert_eq!(fixed.source,"animationCustom");
+  }
+
+  #[test]
+  fn reports_no_offset_source_when_nothing_declares_one() {
+    let dir=fixture("no-offset",&[("items/w/x.activeitem",r#"{"animationParts":{"gun":"x.png:idle"}}"#),("items/w/x.png","png")]);
+    let item=dir.join("items/w/x.activeitem");
+    let json=parse_jsonc(&fs::read_to_string(&item).unwrap()).unwrap();
+    let fixed=super::resolve_fixed_item(&dir,&item,&json).expect("fixed item");
+    assert_eq!(fixed.frame.as_deref(),Some("idle"));
+    assert_eq!(fixed.source,"none");
   }
 }

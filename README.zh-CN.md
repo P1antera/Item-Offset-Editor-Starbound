@@ -10,7 +10,7 @@
 
 ## 安装与更新
 
-下载并运行 [Windows x64 安装程序（2.1.1）](https://github.com/P1antera/Item-Offset-Editor-Starbound/releases/download/V2.1.1/Starbound.Item.Pose.Editor_2.1.1_x64-setup.exe)。程序会安装到当前 Windows 用户，无需自行构建。更新时从[最新发布页](https://github.com/P1antera/Item-Offset-Editor-Starbound/releases/latest)下载新版安装程序，覆盖安装即可，已选的游戏目录等设置会保留。
+在[最新发布页](https://github.com/P1antera/Item-Offset-Editor-Starbound/releases/latest)的 **Assets** 列表中下载并运行 Windows x64 的 `*-setup.exe`。程序会为当前 Windows 用户安装，无需自行构建。更新时运行同一页面提供的新版安装程序即可，已选的游戏目录等设置会保留。
 
 ## 使用
 

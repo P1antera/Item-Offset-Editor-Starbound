@@ -10,7 +10,7 @@ I built this small tool with Codex and Claude to avoid repeatedly launching the 
 
 ## Install
 
-Download and run the [Windows x64 installer (2.1.1)](https://github.com/P1antera/Item-Offset-Editor-Starbound/releases/download/V2.1.1/Starbound.Item.Pose.Editor_2.1.1_x64-setup.exe). It installs for the current user and requires no local build. For updates, check the [Releases page](https://github.com/P1antera/Item-Offset-Editor-Starbound/releases/latest).
+Under **Assets** on the [latest Release page](https://github.com/P1antera/Item-Offset-Editor-Starbound/releases/latest), download and run the Windows x64 `*-setup.exe`. It installs for the current user and requires no local build.
 
 To update, run the newer installer over your existing installation. Your settings, including the selected Starbound directory, are kept.
 

@@ -1,6 +1,8 @@
 # Starbound Item Pose Editor
 
-An early Windows utility for previewing how Starbound items look in a character's hands and tuning their offsets outside the game, then save the result back to the item or export it as a patch.
+English · [简体中文](README.zh-CN.md)
+
+Preview how a Starbound ActiveItem sits in a character’s hands on Windows. Adjust its offsets outside the game, then save your changes to the item or export a patch.
 
 ![Starbound Item Pose Editor preview](assets/preview.png)
 
@@ -8,7 +10,7 @@ I built this small tool with Codex and Claude to avoid repeatedly launching the 
 
 ## Install
 
-Download and run the [Windows x64 installer (2.1.1)](https://github.com/P1antera/Item-Offset-Editor-Starbound/releases/download/V2.1.1/Starbound.Item.Pose.Editor_2.1.1_x64-setup.exe). It installs for the current user and requires no local build. For updates, check the [Releases page](../../releases).
+Download and run the [Windows x64 installer (2.1.1)](https://github.com/P1antera/Item-Offset-Editor-Starbound/releases/download/V2.1.1/Starbound.Item.Pose.Editor_2.1.1_x64-setup.exe). It installs for the current user and requires no local build. For updates, check the [Releases page](https://github.com/P1antera/Item-Offset-Editor-Starbound/releases/latest).
 
 To update, run the newer installer over your existing installation. Your settings, including the selected Starbound directory, are kept.
 
@@ -24,7 +26,9 @@ If your Starbound installation only has `assets/packed.pak`, use the game's asse
 .\win32\asset_unpacker.exe .\assets\packed.pak .\assets\packed
 ```
 
-Choose a stance and adjust offsets or rotations in the preview. You can drag to aim and flip the character's facing direction. Both fixed-template and randomly generated guns are supported.
+Choose a character and a stance. The editor selects `idle` when available. For fixed-template and randomly generated guns, you can drag to aim, flip the character’s facing direction and adjust offsets or rotations. An offset of **0.125 units equals one game pixel** along that axis.
+
+The front and back arm frame fields accept frame names such as `swim.3` and `run.5`. Leave a field blank to use the default pose. A grey example in an empty field is a typing hint. The preview shows a static pose and does not run the item’s Lua scripts.
 
 Press `Ctrl+Z` to undo and `Ctrl+Y` or `Ctrl+Shift+Z` to redo. Both actions are also available in the preview toolbar.
 
@@ -35,11 +39,11 @@ Press `Ctrl+Z` to undo and `Ctrl+Y` or `Ctrl+Shift+Z` to redo. Both actions are 
 
 ## Development Build
 
-Install Rust with the MSVC toolchain, Node.js 20+, and the **Desktop development with C++** workload from Visual Studio 2022 Build Tools. Then run the following in this directory:
+Install Rust with the MSVC toolchain, Node.js 20+, and the **Desktop development with C++** workload from Visual Studio 2022 Build Tools. Run the following from the repository root to build the Windows application and installer.
 
 ```powershell
 npm install
-npm run build
+npm run installer
 ```
 
-To build the installer locally, run `npm run installer`; it is written to `src-tauri/target/release/bundle/nsis/`.
+The installer is written to `src-tauri/target/release/bundle/nsis/`.

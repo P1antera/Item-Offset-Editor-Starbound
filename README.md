@@ -32,6 +32,8 @@ The front and back arm frames are dropdowns listing every frame and alias in the
 
 Press `Ctrl+Z` to undo and `Ctrl+Y` or `Ctrl+Shift+Z` to redo. Both actions are also available in the preview toolbar.
 
+In **Item information**, edit the in-game display name (`shortdescription`), multiline description (`description`), and rarity (`rarity`). These edits apply to the whole item across all stances and can be saved to the `.activeitem` or exported as a patch. The item ID (`itemName`) is read-only.
+
 ### Saving
 
 - **Save to file** writes your changes back into the `.activeitem`. Only the values you changed are rewritten, so comments, key order and formatting stay as they were. Before writing, a dialog lists every changed value (old → new); nothing is written until you confirm. Tick "make a .bak backup" there (off by default) to copy the file as it is right before that save to `<name>.activeitem.bak`. An existing `.bak` is never overwritten, so it holds the version from the first save made with the box ticked; if you saved earlier without it, that version already includes those earlier changes.

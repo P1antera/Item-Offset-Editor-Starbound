@@ -28,7 +28,7 @@ If your Starbound installation only has `assets/packed.pak`, use the game's asse
 
 Choose a character and a stance. The editor selects `idle` when available. For fixed-template and randomly generated guns, you can drag to aim, flip the character’s facing direction and adjust offsets or rotations. An offset of **0.125 units equals one game pixel** along that axis.
 
-The front and back arm frame fields accept frame names such as `swim.3` and `run.5`. Leave a field blank to use the default pose. A grey example in an empty field is a typing hint. The preview shows a static pose and does not run the item’s Lua scripts.
+The front and back arm frames are dropdowns listing every frame and alias in the selected character's `.frames` tables. **Use default** leaves the field out of the item. A frame name that the current table doesn't have is kept and marked *(custom)*. The preview shows a static pose and does not run the item’s Lua scripts.
 
 Press `Ctrl+Z` to undo and `Ctrl+Y` or `Ctrl+Shift+Z` to redo. Both actions are also available in the preview toolbar.
 

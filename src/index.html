@@ -94,7 +94,24 @@
           </div>
         </section>
         <section class="card">
-          <h2><span class="step">5</span><span data-i18n="sectionSave">保存</span><span id="dirtyBadge" class="badge" hidden data-i18n="unsaved">有未保存的改动</span></h2>
+          <h2><span class="step">5</span><span data-i18n="sectionItemInfo">物品信息</span></h2>
+          <div class="field">
+            <label for="shortdescription" data-i18n="shortdescription">显示名称（shortdescription）</label>
+            <input id="shortdescription" spellcheck="false" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="description" data-i18n="description">描述（description）</label>
+            <textarea id="description" rows="4" spellcheck="false"></textarea>
+          </div>
+          <div class="field">
+            <label for="rarity" data-i18n="rarity">稀有度（rarity）</label>
+            <select id="rarity"></select>
+          </div>
+          <p id="itemIdInfo" class="hint mono"></p>
+          <p class="hint" data-i18n="itemInfoHint">作用于整件物品，切换姿势不影响；支持 ^yellow; 这类颜色代码。</p>
+        </section>
+        <section class="card">
+          <h2><span class="step">6</span><span data-i18n="sectionSave">保存</span><span id="dirtyBadge" class="badge" hidden data-i18n="unsaved">有未保存的改动</span></h2>
           <div class="save-actions">
             <button id="saveItem" type="button" class="primary" disabled data-i18n="saveItem">写回原文件</button>
             <button id="exportPatch" type="button" disabled data-i18n="exportPatch">导出 Patch…</button>

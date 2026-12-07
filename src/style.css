@@ -187,8 +187,8 @@ h2 {
 .field .pair { margin: 0; }
 .hint { margin: 8px 0 0; color: var(--faint); font-size: 11.5px; line-height: 1.45; }
 
-input, select, button { font: inherit; color: inherit; }
-input, select {
+input, select, button, textarea { font: inherit; color: inherit; }
+input, select, textarea {
   display: block; width: 100%;
   height: 34px;
   padding: 0 10px;
@@ -200,8 +200,10 @@ input, select {
   transition: border-color .15s, box-shadow .15s, background-color .15s;
 }
 input::placeholder { color: var(--faint); }
-input:hover, select:hover { border-color: var(--border-hover); }
-input:focus-visible, select:focus-visible, input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+textarea { height: auto; min-height: 76px; padding: 8px 10px; resize: vertical; line-height: 1.45; }
+#itemIdInfo { word-break: break-all; }
+input:hover, select:hover, textarea:hover { border-color: var(--border-hover); }
+input:focus-visible, select:focus-visible, input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 select {
   appearance: none;
   padding-right: 30px;
@@ -371,6 +373,8 @@ dialog.confirm .count { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
 .changes .old { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); text-align: right; }
 .changes .arrow { color: var(--faint); }
 .changes .new { color: var(--accent); font-weight: 600; }
+.changes .change.text { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); }
+.changes .change.text .old, .changes .change.text .new { text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
 .dialog-actions button { min-width: 96px; }
 .backup-option { display: flex; align-items: center; gap: 8px; margin: -4px 0 16px; font-size: 13px; color: var(--text); cursor: pointer; }

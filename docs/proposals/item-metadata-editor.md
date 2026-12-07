@@ -21,4 +21,6 @@ Keep missing keys and any unrecognized rarity value intact when opening an item.
 - Open `at_ext_br1` or an equivalent fixture with a colored display name and a multiline description. Opening it and switching stances should produce no pending edits.
 - Edit all three fields, switch stances, and verify that the changes persist. Check undo and redo.
 - Save and reopen the item to verify the new values, including line breaks and color codes. Check that the original `itemName`, other fields and JSON comments are preserved.
+- Type into the display name or description of an item that lacks that key, then clear it again: no pending edit remains. Clear an existing display name or description: saving writes `""`.
+- Open items with a mixed-case (`rare`) or custom (`Essential`) rarity: the value stays as stored until a different rarity is selected.
 - Export a patch and verify that it targets only edited fields. Cover an existing text value being replaced, a missing key being added and a lowercase rarity remaining untouched until explicitly changed.

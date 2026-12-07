@@ -532,4 +532,38 @@ mod tests {
     assert_eq!(fs::read_to_string(&bak).unwrap(), first);
     let _ = fs::remove_dir_all(&dir);
   }
+
+  // 物品信息（显示名称、描述、稀有度）：Unicode、换行和 ^color; 代码写回后重新读取必须原样还原，
+  // itemName、其他字段和注释保持不变；Patch 只针对改过的字段，没有的键用 add。
+  #[test]
+  fn item_information_round_trips_unicode_newlines_and_color_codes() {
+    let source = "{\n  \"itemName\" : \"at_ext_br1\", // 物品 ID 不动\n  \"rarity\" : \"rare\",\n  \"shortdescription\" : \"^orange;Ext BR-1^reset;\",\n  \"description\" : \"old\nraw line\",\n  \"twoHanded\" : true\n}\n";
+    let name = "^cyan;新名字^reset; ✦";
+    let description = "第一行\n^yellow;Second \"line\"^reset; ★\ttab";
+    let edits = [
+      edit(json!(["shortdescription"]), Some(json!(name))),
+      edit(json!(["description"]), Some(json!(description))),
+    ];
+    let (text, changed) = rewrite(source, &edits).unwrap();
+    assert_eq!(changed, 2);
+    assert!(text.contains("// 物品 ID 不动") && text.contains("\"rarity\" : \"rare\""));
+    let reopened = parse_jsonc(&text).unwrap();
+    assert_eq!(reopened["shortdescription"], name);
+    assert_eq!(reopened["description"], description);
+    assert_eq!((reopened["itemName"].as_str(), reopened["rarity"].as_str(), reopened["twoHanded"].as_bool()), (Some("at_ext_br1"), Some("rare"), Some(true)));
+
+    // 清空已有值保存为 ""；原本缺的键被加上。
+    let (text, _) = rewrite(&text, &[edit(json!(["shortdescription"]), Some(json!(""))), edit(json!(["price"]), None)]).unwrap();
+    assert_eq!(parse_jsonc(&text).unwrap()["shortdescription"], "");
+    let missing = "{\n  \"itemName\" : \"plain\"\n}\n";
+    let (text, _) = rewrite(missing, &[edit(json!(["description"]), Some(json!(description))), edit(json!(["rarity"]), Some(json!("Legendary")))]).unwrap();
+    let reopened = parse_jsonc(&text).unwrap();
+    assert_eq!((reopened["description"].as_str(), reopened["rarity"].as_str(), reopened["itemName"].as_str()), (Some(description), Some("Legendary"), Some("plain")));
+
+    let ops = patch_ops(source, &[edit(json!(["description"]), Some(json!(description))), edit(json!(["category"]), Some(json!("assaultRifle")))]).unwrap();
+    assert_eq!(ops, vec![
+      json!({"op": "replace", "path": "/description", "value": description}),
+      json!({"op": "add", "path": "/category", "value": "assaultRifle"}),
+    ]);
+  }
 }
